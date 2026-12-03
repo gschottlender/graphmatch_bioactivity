@@ -1,0 +1,4 @@
+pair_id,molecule_1_id,molecule_2_id,smiles_1,smiles_2
+Q1,M01,M02,CCOc1ccccc1,CCNc1ccccc1
+Q2,M03,M04,CC(=O)Oc1ccccc1C(=O)O,CN1CCC(CC1)Oc1ccccc1
+

@@ -1,0 +1,5 @@
+# SMILES followed by an optional identifier.
+c1ccccc1O phenol
+CC(=O)Nc1ccccc1 acetanilide
+c1ccc2ncccc2c1 quinoline
+c1ccc2[nH]ccc2c1 indole

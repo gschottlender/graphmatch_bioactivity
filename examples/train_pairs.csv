@@ -1,0 +1,10 @@
+pair_id,protein_id,molecule_1_id,molecule_2_id,smiles_1,smiles_2,label
+TR1,T1,A1,A2,CCO,CCN,1
+TR2,T1,A1,A3,CCO,c1ccccc1,0
+TR3,T1,A2,A4,CCN,CCCl,1
+TR4,T1,A2,A5,CCN,C1CCCCC1,0
+TR5,T2,B1,B2,CCOC,CCNC,1
+TR6,T2,B1,B3,CCOC,c1ccncc1,0
+TR7,T2,B2,B4,CCNC,CCCCl,1
+TR8,T2,B2,B5,CCNC,C1CCNCC1,0
+

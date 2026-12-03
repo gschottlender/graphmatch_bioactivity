@@ -1,0 +1,5 @@
+pair_id,protein_id,molecule_1_id,molecule_2_id,smiles_1,smiles_2,label
+TE1,T4,D1,D2,CCS,CCP,1
+TE2,T4,D1,D3,CCS,c1ccsc1,0
+TE3,T4,D2,D4,CCP,CCI,1
+TE4,T4,D2,D5,CCP,C1CSCCS1,0

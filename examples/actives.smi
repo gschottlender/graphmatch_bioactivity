@@ -1,0 +1,17 @@
+# Synthetic training labels for a software smoke test.
+CCO active_01
+c1ccccc1O active_02
+CC(=O)O active_03
+C1CCNCC1 active_04
+NC(=O)C(F)(F)F active_05
+c1ncc[nH]1 active_06
+CCS(=O)(=O)N active_07
+CC(C)(C)Cl active_08
+O=C1CCC(=O)O1 active_09
+NC1CCCCC1 active_10
+C#CC#N active_11
+C1=CC=C2OCCC2=C1 active_12
+CCOC(=O)C=C active_13
+COCCOC active_14
+C1COCCO1 active_15
+C[Si](C)(C)O active_16

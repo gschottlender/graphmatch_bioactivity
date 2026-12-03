@@ -1,0 +1,17 @@
+# Synthetic control labels for a software smoke test.
+CCN control_01
+c1ccc(F)cc1 control_02
+CCOC control_03
+N#CCC#N control_04
+CC(C)O control_05
+O=C1NCCC1 control_06
+CSCC control_07
+CC(=O)OC control_08
+C1CCCCC1 control_09
+NC(=S)N control_10
+CCBr control_11
+c1ccncc1 control_12
+CC(C)C(=O)N control_13
+OC1COC1 control_14
+OCC(Cl)Cl control_15
+C=CC=C control_16

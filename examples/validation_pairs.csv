@@ -1,0 +1,6 @@
+pair_id,protein_id,molecule_1_id,molecule_2_id,smiles_1,smiles_2,label
+VA1,T3,C1,C2,COC,CON,1
+VA2,T3,C1,C3,COC,c1ccoc1,0
+VA3,T3,C2,C4,CON,CCBr,1
+VA4,T3,C2,C5,CON,C1COCCO1,0
+

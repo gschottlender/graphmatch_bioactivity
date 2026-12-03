@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use GraphMatch Bioactivity, please cite this software and the associated BSI work."
+title: "GraphMatch Bioactivity"
+type: software
+version: 0.2.0
+authors:
+  - family-names: Schottlender
+    given-names: Gustavo
+license: MIT
+references:
+  - type: article
+    title: "Beyond Tanimoto: a learned bioactivity similarity index enhances ligand discovery"
+    doi: 10.3389/fbinf.2025.1695353
+
