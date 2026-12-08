@@ -1,0 +1,162 @@
+"""Statistics and tabular outputs for the paper's interpretation experiments."""
+import json
+
+import numpy as np
+import pandas as pd
+
+from artifacts import table
+from graphmatch_bioactivity.checkpoint import load_checkpoint, resolve_device
+from . import anchor_consensus, anchor_reports, contact_ratios, global_attention, truncation
+from .attention_statistics import per_target
+from .contact_statistics import holm
+from .performance import CONDITIONS, GRAPH, METRICS, align_scores, frozen_frame
+
+
+def attention(artifacts, output, args):
+    relations = pd.read_parquet(artifacts.file("attention/relations.parquet"))
+    panel = pd.read_csv(artifacts.file("panel/targets.csv"))
+    order = {target: index for index, target in enumerate(panel.uniprot)}
+    relations = relations.sort_values("uniprot", key=lambda targets: targets.map(order), kind="stable")
+    keys = ["pair_id", "fragment_rank"]
+    for (family, target), fragment_rows in relations.groupby(["familia", "uniprot"], sort=False):
+        controls = pd.read_parquet(artifacts.file(f"attention/controls/{family}/{target}.parquet"))
+        median = controls.groupby(keys).delta_both_logit_mean.median().reindex(
+            pd.MultiIndex.from_frame(fragment_rows[keys]))
+        trusted = fragment_rows.null_delta_median.notna()
+        np.testing.assert_allclose(median.to_numpy()[trusted], fragment_rows.loc[trusted, "null_delta_median"],
+                                   atol=1e-9, rtol=0)
+        relations.loc[fragment_rows.index, "occlusion_excess_vs_matched"] = (
+            fragment_rows.delta_both_logit_recomputed.to_numpy() - median.to_numpy())
+    frame = per_target(relations)
+    global_attention.build_global_attention_analysis(
+        relations, frame, output, render_figures=not args.no_figures,
+    )
+    path = output / "global_summary.tsv"
+    summary = pd.read_csv(path, sep="\t")
+    valid = summary.permutation_p_two_sided.notna()
+    summary["p_holm"] = np.nan
+    summary.loc[valid, "p_holm"] = holm(summary.loc[valid, "permutation_p_two_sided"])
+    table(path, summary)
+    return relations
+
+
+def anchors(artifacts, output):
+    manifest = artifacts.manifest()
+    selected = sorted(name for name in manifest["files"] if name.startswith("anchors/"))
+    relations = pd.read_parquet(artifacts.file("attention/relations.parquet"), columns=[
+        "uniprot", "molecule_1_id", "molecule_2_id", "canonical_smiles_1", "canonical_smiles_2",
+    ])
+    results = []
+    for name in selected:
+        _, family, target, _ = name.split("/")
+        pairs = pd.read_parquet(artifacts.file(name))
+        chemistry = relations.loc[relations.uniprot.eq(target)]
+        lookup = pd.concat([
+            chemistry[[f"molecule_{side}_id", f"canonical_smiles_{side}"]].rename(
+                columns={f"molecule_{side}_id": "id", f"canonical_smiles_{side}": "smiles"})
+            for side in (1, 2)
+        ]).drop_duplicates().set_index("id", verify_integrity=True).smiles
+        pairs = pairs.assign(anchor_smiles=pairs.anchor_id.map(lookup), partner_smiles=pairs.partner_id.map(lookup))
+        if pairs[["anchor_smiles", "partner_smiles"]].isna().any().any():
+            raise ValueError(f"Missing molecular structures for selected {target} partners")
+        summary, _, _, _, _ = anchor_consensus.summarize_joint_anchors(pairs)
+        results.append(summary.assign(familia=family, uniprot=target))
+    anchor_table = anchor_reports.prepare_anchor_report(pd.concat(results, ignore_index=True))
+    proteins, families, global_summary = anchor_reports.summarize_anchor_report(anchor_table)
+    for name, frame in (("with_fdr", anchor_table), ("by_target", proteins),
+                        ("by_family", families), ("global", global_summary)):
+        table(output / f"{name}.tsv", frame)
+    return anchor_table, proteins
+
+
+def truncated_scores(artifacts, output, args):
+    panel = pd.read_csv(artifacts.file("panel/targets.csv"))
+    matches = panel.loc[panel.uniprot.ne("P11511")]
+    rows = []
+    for family, target in matches[["familia", "uniprot"]].itertuples(index=False, name=None):
+        threshold_path = artifacts.file(f"checkpoints/{family}/{target}/validation_threshold.json")
+        threshold = json.loads(threshold_path.read_text())["threshold_selected_on_ensemble_validation"]
+        expanded = None
+        if args.source == "infer":
+            checkpoint = artifacts.file(f"checkpoints/{family}/{target}/{GRAPH}.pt")
+            device = resolve_device(args.device)
+            scorer = truncation.FrozenScorer([load_checkpoint(checkpoint, device)], device, args.batch_size)
+            test = frozen_frame(artifacts, family, target, "imbalanced")
+            original = pd.read_parquet(artifacts.file(f"scores/{family}/{target}/{GRAPH}/imbalanced.parquet"))
+            test["score"] = align_scores(test, original)
+            test = test.set_index("pair_id").loc[original.pair_id].reset_index()
+            chunks = []
+            for start in range(0, len(test), 128):
+                chunks.append(truncation.predict_chunk(test.iloc[start:start + 128], scorer, threshold, 3))
+            expanded = pd.concat(chunks, ignore_index=True).set_index("pair_id")
+            table(output / "inference" / family / f"{target}.parquet", expanded.reset_index())
+        for condition in CONDITIONS:
+            test = frozen_frame(artifacts, family, target, condition)
+            frame = pd.read_parquet(artifacts.file(f"truncation/{family}/{target}/{condition}.parquet"))
+            align_scores(test, frame.rename(columns={"score_base": "score"}))
+            if expanded is not None:
+                columns = [c for c in frame if c.startswith("score_")]
+                rescored = expanded.loc[frame.pair_id, columns].reset_index(drop=True)
+                inference = truncation.metrics_for(frame.assign(**rescored), threshold, condition, 3)
+                table(output / "inference" / family / target / f"{condition}.tsv", inference)
+            rows.append(truncation.metrics_for(frame, threshold, condition, 3).assign(family=family, protein=target))
+    result = pd.concat(rows, ignore_index=True)
+    table(output / "metrics_by_target.tsv", result)
+    fields = [*METRICS, "roc_auc", "positives_top_2pct", "recovery_top_2pct", "tp", "fp", "decision_agreement"]
+    families = result.groupby(["family", "condition", "variant"])[fields].mean().reset_index()
+    table(output / "family_means.tsv", families)
+    global_means = families.groupby(["condition", "variant"])[fields].mean().reset_index()
+    table(output / "global_means.tsv", global_means)
+    return global_means
+
+
+def contacts(artifacts, output):
+    for ranking in ("mean_rank", "attention", "occlusion"):
+        counts = contact_ratios.reconstruct_counts(artifacts, ranking)
+        frozen = pd.read_parquet(artifacts.file(f"contacts/{ranking}/counts.parquet"))
+        keys = ["family", "protein", "anchor_id", "kind"]
+        fields = ["positive", "negative", "matched_fragment_pairs", "scaffold_id"]
+        pd.testing.assert_frame_equal(
+            counts.set_index(keys).sort_index()[fields], frozen.set_index(keys).sort_index()[fields],
+            check_exact=False, atol=1e-12, rtol=0,
+        )
+        table(output / ranking / "ligand_counts.parquet", counts)
+        statistics = contact_ratios.summarize(counts)
+        table(output / ranking / "statistics.tsv", statistics)
+        wide = statistics.pivot(index=["family", "protein", "name", "n_ligands"],
+                                columns="kind", values="hh_over_ll")
+        table(output / ranking / "ratio_by_target.tsv", wide[list(contact_ratios.KINDS)].reset_index())
+
+
+def cases(artifacts, output):
+    rows = []
+    for name in ("ESR1", "thrombin", "RORgamma"):
+        case = json.loads(artifacts.file(f"cases/{name}/example.json").read_text())
+        pair, fragment = case["pair"], case["selected"]
+        archive = case.get("reference_ranking", pair)
+        row = {key: pair[key] for key in ("target", "query_pdb", "candidate_pdb", "tanimoto", "chemberta", "graphmatch")}
+        row.update({key: fragment[key] for key in ("delta_query", "delta_candidate", "attention", "mcs_atoms")})
+        row["n_candidates"] = archive["n_candidates"]
+        library_name = f"cases/{name}/reference_library_metrics.tsv"
+        has_library = library_name in artifacts.manifest()["files"]
+        if has_library:
+            library = pd.read_csv(artifacts.file(library_name), sep="\t", float_precision="round_trip")
+            best = library.graphmatch.rank(method="min", ascending=False).eq(archive["graphmatch_rank_best"])
+            partner = library.loc[best & library.tanimoto.rank(method="min", ascending=False).eq(archive["tanimoto_rank_best"])
+                                  & library.chemberta.rank(method="min", ascending=False).eq(archive["chemberta_rank_best"])]
+            if len(partner) != 1 or len(library) != row["n_candidates"]:
+                raise ValueError(f"Could not identify the fixed candidate in {name}")
+            for method in ("graphmatch", "tanimoto", "chemberta"):
+                for bound in ("min", "max"):
+                    label = "best" if bound == "min" else "worst"
+                    row[f"{method}_rank_{label}"] = int(library[method].rank(method=bound, ascending=False).loc[partner.index[0]])
+        else:
+            row.update({key: value for key, value in archive.items()
+                        if key.startswith(("graphmatch_rank_", "tanimoto_rank_", "chemberta_rank_"))})
+        row["rank_source"] = "candidate scores" if has_library else "archived ranks"
+        contacts = pd.read_csv(artifacts.file(f"cases/{name}/verified_contacts.tsv"), sep="\t")
+        keys = ["kind", "residue"]
+        shared = contacts.groupby(keys).side.nunique().loc[lambda values: values == 2].reset_index()[keys]
+        table(output / f"{name}_shared_contacts.tsv", contacts.merge(shared, on=keys))
+        rows.append(row)
+    table(output / "case_metrics.tsv", pd.DataFrame(rows))

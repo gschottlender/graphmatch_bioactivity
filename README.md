@@ -2,6 +2,10 @@
 
 GraphMatch scores pairs of molecules for shared target binding learned from bioactivity data. It compares the molecular graphs with bidirectional atom-level attention and can export the regions highlighted by attention or by graph-deletion occlusion. This repository provides training, inference, and fragment extraction. The model scores a pair of ligands using molecular input alone.
 
+## Reproduce the paper
+
+See the [paper reproduction guide](reproducibility/README.md) for frozen LOPO benchmarks, fragment analyses, and structural contact statistics. The paper scripts use the same local artifact directory as prediction.
+
 ## Installation
 
 Use Python 3.11 and the environment for your device.

@@ -1,0 +1,26 @@
+family	group	family_name	share_percent	source
+PF00001	EState	Rhodopsin-like GPCRs	25.12921617851095	auxiliary_replay_20261207
+PF00001	PEOE-VSA	Rhodopsin-like GPCRs	11.681091089135775	auxiliary_replay_20261207
+PF00001	BCUT2D	Rhodopsin-like GPCRs	8.716617347161343	auxiliary_replay_20261207
+PF00001	SMR-VSA	Rhodopsin-like GPCRs	7.630479286047339	auxiliary_replay_20261207
+PF00001	SlogP-VSA	Rhodopsin-like GPCRs	9.034961092678353	auxiliary_replay_20261207
+PF00067	EState	Cytochrome P450s	27.445447660979664	auxiliary_replay_20261207
+PF00067	PEOE-VSA	Cytochrome P450s	11.857924109116398	auxiliary_replay_20261207
+PF00067	BCUT2D	Cytochrome P450s	7.576483985590754	auxiliary_replay_20261207
+PF00067	SMR-VSA	Cytochrome P450s	7.224314487851482	auxiliary_replay_20261207
+PF00067	SlogP-VSA	Cytochrome P450s	6.882351419123344	auxiliary_replay_20261207
+PF00069	EState	Protein kinases	24.066084973432147	auxiliary_replay_20261207
+PF00069	PEOE-VSA	Protein kinases	12.74682890601919	auxiliary_replay_20261207
+PF00069	BCUT2D	Protein kinases	9.948553115738703	auxiliary_replay_20261207
+PF00069	SMR-VSA	Protein kinases	9.422239186795426	auxiliary_replay_20261207
+PF00069	SlogP-VSA	Protein kinases	7.0907095366163935	auxiliary_replay_20261207
+PF00089	EState	Trypsin-like proteases	27.830152535208434	auxiliary_replay_20261207
+PF00089	PEOE-VSA	Trypsin-like proteases	11.406851101484833	auxiliary_replay_20261207
+PF00089	BCUT2D	Trypsin-like proteases	10.428314228872562	auxiliary_replay_20261207
+PF00089	SMR-VSA	Trypsin-like proteases	7.5790735935121925	auxiliary_replay_20261207
+PF00089	SlogP-VSA	Trypsin-like proteases	6.287457556361163	auxiliary_replay_20261207
+PF00104	EState	Nuclear receptors	28.985161832920845	auxiliary_replay_20261207
+PF00104	PEOE-VSA	Nuclear receptors	9.499704701576324	auxiliary_replay_20261207
+PF00104	BCUT2D	Nuclear receptors	8.716833836822829	auxiliary_replay_20261207
+PF00104	SMR-VSA	Nuclear receptors	7.045478545718318	auxiliary_replay_20261207
+PF00104	SlogP-VSA	Nuclear receptors	6.7255321054417845	auxiliary_replay_20261207

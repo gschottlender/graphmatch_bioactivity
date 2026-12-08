@@ -1,0 +1,121 @@
+"""Resolve immutable paper inputs in the shared GraphMatch cache."""
+from dataclasses import dataclass
+from functools import cached_property
+import hashlib
+import json
+from pathlib import Path
+
+from huggingface_hub import hf_hub_download
+
+from graphmatch_bioactivity.evaluation_data import _copy_atomic, resolve_evaluation_set
+from graphmatch_bioactivity.models import DEFAULT_REPO_ID, default_model_home
+
+BASE_REVISION = "8af974b0a89be19f400fcb50ffc9fe6545b4971e"
+PAPER_REVISION = "747ffef30e26887f4285ebd60f27826d0a9a0ffe"
+PREFIX = "paper/v1"
+SHAP_PREFIX = "shap_analysis/v1"
+SHAP_REVISION = "184ea6afe0c2ffa8cadf226ff25e7a02183734c4"
+SHAP_MANIFEST_SHA256 = "7fe5643f0db9a6e31bb954a39afeea4338e7e0eba26247e7cd7897070d40d346"
+SHAP_INPUTS = ("auroc.parquet", "importance.parquet", "descriptor_map.tsv")
+
+
+def digest(path):
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def write_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(value, indent=2) + "\n")
+    tmp.replace(path)
+
+
+def table(path, frame):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    if path.suffix == ".parquet":
+        frame.to_parquet(tmp, index=False)
+    else:
+        frame.to_csv(tmp, sep="\t", index=False)
+    tmp.replace(path)
+
+
+@dataclass
+class Artifacts:
+    home: Path
+    revision: str = PAPER_REVISION
+    offline: bool = False
+
+    @classmethod
+    def open(cls, home=None, revision=PAPER_REVISION, offline=False):
+        return cls(Path(home or default_model_home()).expanduser().resolve(), revision, offline)
+
+    @property
+    def root(self):
+        return self.home / PREFIX
+
+    @cached_property
+    def _manifest(self):
+        path = self.root / "manifest.json"
+        if not path.is_file() or not self.offline and self.revision != PAPER_REVISION:
+            if self.offline:
+                raise FileNotFoundError(f"Missing paper manifest at {path}")
+            source = hf_hub_download(DEFAULT_REPO_ID, f"{PREFIX}/manifest.json", revision=self.revision)
+            _copy_atomic(source, path)
+        data = json.loads(path.read_text())
+        if data["schema"] != 1 or data["version"] != "paper-v1":
+            raise ValueError(f"Unsupported paper manifest at {path}")
+        return data
+
+    def manifest(self):
+        return self._manifest
+
+    def file(self, name):
+        return self._verified_file(PREFIX, self.revision, self._manifest, name)
+
+    @cached_property
+    def _shap_manifest(self):
+        path = self.home / SHAP_PREFIX / "manifest.json"
+        if not path.is_file() or digest(path) != SHAP_MANIFEST_SHA256:
+            if self.offline:
+                raise FileNotFoundError(f"Missing or mismatched SHAP manifest at {path}")
+            source = hf_hub_download(DEFAULT_REPO_ID, f"{SHAP_PREFIX}/manifest.json", revision=SHAP_REVISION)
+            if digest(source) != SHAP_MANIFEST_SHA256:
+                raise ValueError("Checksum mismatch for the SHAP manifest")
+            _copy_atomic(source, path)
+        data = json.loads(path.read_text())
+        if data["schema"] != 1 or data["version"] != "shap-analysis-v1":
+            raise ValueError(f"Unsupported SHAP manifest at {path}")
+        return data
+
+    def shap_file(self, name):
+        return self._verified_file(SHAP_PREFIX, SHAP_REVISION, self._shap_manifest, name)
+
+    def shap_inputs(self):
+        for name in (*SHAP_INPUTS, "descriptor_groups.md", "provenance.json"):
+            self.shap_file(name)
+        return self.home / SHAP_PREFIX
+
+    def _verified_file(self, prefix, revision, manifest, name):
+        if name not in manifest["files"]:
+            raise FileNotFoundError(f"{name} is missing from the {prefix} manifest")
+        target = self.home / prefix / name
+        expected = manifest["files"][name]["sha256"]
+        if target.is_file() and digest(target) == expected:
+            return target
+        if self.offline:
+            raise FileNotFoundError(f"Missing file or checksum mismatch at {target}")
+        source = hf_hub_download(DEFAULT_REPO_ID, f"{prefix}/{name}", revision=revision)
+        if digest(source) != expected:
+            raise ValueError(f"Checksum mismatch for {name}")
+        _copy_atomic(source, target)
+        return target
+
+    def evaluation(self, family, target, condition):
+        return resolve_evaluation_set(
+            family, target, condition, self.home / "evaluation" / "v1",
+            repo_id=DEFAULT_REPO_ID, revision=BASE_REVISION, offline=self.offline,
+        )

@@ -1,0 +1,16 @@
+family	representation	family_name	dominant	comparator	median_gap_pp	p_value	p_holm_reported	source
+PF00001	absdiff	Rhodopsin-like GPCRs	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	8.473569428663744	2.980232238769531e-07	5.960464477539062e-07	auxiliary_replay_20261207
+PF00001	mean	Rhodopsin-like GPCRs	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	6.387974564942565	5.960464477539063e-08	1.4901161193847656e-07	auxiliary_replay_20261207
+PF00001	both	Rhodopsin-like GPCRs	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	9.609602981338954	2.9802322387695312e-08	1.4901161193847656e-07	auxiliary_replay_20261207
+PF00067	absdiff	Cytochrome P450s	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	9.579687610545811	1.52587890625e-05	7.62939453125e-05	auxiliary_replay_20261207
+PF00067	mean	Cytochrome P450s	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	10.007468657188902	1.52587890625e-05	7.62939453125e-05	auxiliary_replay_20261207
+PF00067	both	Cytochrome P450s	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	7.86095646029899	1.52587890625e-05	7.62939453125e-05	auxiliary_replay_20261207
+PF00069	absdiff	Protein kinases	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	7.120946542250007	2.9802322387695312e-08	1.4901161193847656e-07	auxiliary_replay_20261207
+PF00069	mean	Protein kinases	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	7.280199633040681	2.9802322387695312e-08	1.4901161193847656e-07	auxiliary_replay_20261207
+PF00069	both	Protein kinases	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	9.445015579103861	2.9802322387695312e-08	1.4901161193847656e-07	auxiliary_replay_20261207
+PF00089	absdiff	Trypsin-like proteases	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	6.759032172147094	4.082918167114258e-06	4.082918167114258e-06	auxiliary_replay_20261207
+PF00089	mean	Trypsin-like proteases	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	9.450528975772558	1.2814998626708984e-06	2.562999725341797e-06	auxiliary_replay_20261207
+PF00089	both	Trypsin-like proteases	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	6.525754125717288	5.036592483520508e-06	5.036592483520508e-06	auxiliary_replay_20261207
+PF00104	absdiff	Nuclear receptors	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	7.9482417429536785	2.9802322387695312e-08	1.4901161193847656e-07	auxiliary_replay_20261207
+PF00104	mean	Nuclear receptors	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	10.23009776122693	2.9802322387695312e-08	1.4901161193847656e-07	auxiliary_replay_20261207
+PF00104	both	Nuclear receptors	EState (VSA only; EStateIndex in physicochemical)	Physicochemical	11.965990353627857	2.9802322387695312e-08	1.4901161193847656e-07	auxiliary_replay_20261207
