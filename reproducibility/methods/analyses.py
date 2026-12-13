@@ -3,9 +3,12 @@ import json
 
 import numpy as np
 import pandas as pd
+from rdkit import Chem
+from rdkit.Chem import rdFMCS
 
 from artifacts import table
 from graphmatch_bioactivity.checkpoint import load_checkpoint, resolve_device
+from graphmatch_bioactivity.interpretation import extract_fragment_molecule
 from . import anchor_consensus, anchor_reports, contact_ratios, global_attention, truncation
 from .attention_statistics import per_target
 from .contact_statistics import holm
@@ -128,6 +131,39 @@ def contacts(artifacts, output):
         table(output / ranking / "ratio_by_target.tsv", wide[list(contact_ratios.KINDS)].reset_index())
 
 
+class FragmentAtomCompare(rdFMCS.MCSAtomCompare):
+    """Match element and aromaticity regardless of formal charge."""
+
+    def __call__(self, parameters, left, i, right, j):
+        atom_a = left.GetAtomWithIdx(i)
+        atom_b = right.GetAtomWithIdx(j)
+        return (atom_a.GetAtomicNum() == atom_b.GetAtomicNum()
+                and atom_a.GetIsAromatic() == atom_b.GetIsAromatic())
+
+
+def fragment_mcs(pair, atom_indices):
+    """Calculate the common substructure displayed for a selected fragment pair."""
+    fragments = []
+    for side in ("query", "candidate"):
+        molecule = Chem.MolFromSmiles(pair[f"{side}_smiles"])
+        if molecule is None:
+            raise ValueError(f"Invalid {side} SMILES in the {pair['target']} case study")
+        fragments.append(extract_fragment_molecule(molecule, atom_indices[side], add_attachment_dummies=False))
+
+    parameters = rdFMCS.MCSParameters()
+    parameters.AtomTyper = FragmentAtomCompare()
+    parameters.BondTyper = rdFMCS.BondCompare.CompareOrderExact
+    parameters.Timeout = 10
+    result = rdFMCS.FindMCS(fragments, parameters)
+    if result.canceled:
+        raise ValueError(f"Maximum common substructure search timed out for {pair['target']}")
+    return {
+        "mcs_atoms": result.numAtoms,
+        "mcs_coverage_query": result.numAtoms / fragments[0].GetNumAtoms(),
+        "mcs_coverage_candidate": result.numAtoms / fragments[1].GetNumAtoms(),
+    }
+
+
 def cases(artifacts, output):
     rows = []
     for name in ("ESR1", "thrombin", "RORgamma"):
@@ -135,7 +171,8 @@ def cases(artifacts, output):
         pair, fragment = case["pair"], case["selected"]
         archive = case.get("reference_ranking", pair)
         row = {key: pair[key] for key in ("target", "query_pdb", "candidate_pdb", "tanimoto", "chemberta", "graphmatch")}
-        row.update({key: fragment[key] for key in ("delta_query", "delta_candidate", "attention", "mcs_atoms")})
+        row.update({key: fragment[key] for key in ("delta_query", "delta_candidate", "attention")})
+        row.update(fragment_mcs(pair, fragment["atoms"]))
         row["n_candidates"] = archive["n_candidates"]
         library_name = f"cases/{name}/reference_library_metrics.tsv"
         has_library = library_name in artifacts.manifest()["files"]

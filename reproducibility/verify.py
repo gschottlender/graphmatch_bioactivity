@@ -72,6 +72,12 @@ def verify(artifacts, output, stages):
         cases = observed("cases", "case_metrics")
         np.testing.assert_array_equal(cases.graphmatch_rank_best, [64, 13, 39])
         np.testing.assert_array_equal(cases.n_candidates, [557, 463, 1068])
+        np.testing.assert_array_equal(cases.mcs_atoms, [6, 3, 3])
+        np.testing.assert_allclose(
+            cases[["mcs_coverage_query", "mcs_coverage_candidate"]],
+            [[1.0, 1.0], [3 / 5, 3 / 6], [3 / 8, 3 / 6]],
+            rtol=0, atol=1e-12,
+        )
         reports.append("cases")
     if "shap" in stages:
         shares = observed("shap", "descriptor_heatmap_shap_shares")

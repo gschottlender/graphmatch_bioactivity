@@ -47,7 +47,7 @@ existing dataset loader.
 | `truncation` | Original pair scores for the intact and reduced ligands, including the three random controls per method | AP, ROC-AUC and EF₂% by test and target and the equally family-weighted results reported in the main text. |
 | `shap` | Frozen held-out AUROC and feature-level SHAP attributions | Family AUROC, grouped SHAP effects, the revised Figure 3 and Table S7. See the artifact requirements below. |
 | `contacts` | Per-ligand fragment rank summaries, frozen Arpeggio annotations and atom mappings | Numerical inputs to Figure 4 and Figures S8–S9. Recreates quartile labels, matched fragments, contact counts, HRF/LRF ratios and scaffold-block statistics for the three rankings. |
-| `cases` | Fixed candidate score vectors and verified crystallographic contacts | Numerical inputs to Figure 5 and Figures S10–S11. Reconstructs rank intervals and exports the shared contacts and original fragment occlusion values. |
+| `cases` | Fixed candidate score vectors, selected fragment atoms and verified crystallographic contacts | Numerical inputs to Figure 5 and Figures S10–S11. Reconstructs rank intervals and common substructures and exports the shared contacts and original fragment occlusion values. |
 
 Figure 1 follows the four-panel caption in the final manuscript and displays
 24 noncollapsed runs. `Figure_1_all_25` and the global summary report the full
@@ -56,6 +56,12 @@ and GraphMatch-CA on the imbalanced test for the 24 noncollapsed targets across
 five families. The architecture and
 nonstructural results render in `figures/`. The structural stages export
 numeric tables.
+
+For the crystallographic case studies, RDKit computes the maximum common
+substructure of the two highlighted fragments by matching element,
+aromaticity and exact bond order, with formal charge ignored. In thrombin
+(Figure S10A), the shared amidine motif covers three of five atoms in ligand
+157 and three of six atoms in ligand 120.
 
 ### Reproduce the GNN-MA comparison
 
