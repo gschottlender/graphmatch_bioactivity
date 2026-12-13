@@ -22,15 +22,33 @@ CASES = {
 }
 
 
+def gnn_ma_inputs(expanded):
+    gnn = expanded / "gnn_ma_full_panel"
+    panel = pd.read_csv(gnn / "selected_targets.tsv", sep="\t")
+    check = json.loads((gnn / "verification.json").read_text())
+    expected = {(row.familia, row.uniprot, condition)
+                for row in panel.itertuples(index=False) for condition in SCORES}
+    verified = {(row["pfam"], row["uniprot"], row["test"]) for row in check["tests"]}
+    if (not check["verified"] or len(panel) != 24 or len(expected) != 48
+            or panel.uniprot.eq("P11511").any() or verified != expected):
+        raise ValueError("The completed and verified 24-target GNN-MA results are required")
+    yield gnn / "selected_targets.tsv", "panel/gnn_ma.tsv", "performance", None
+    yield gnn / "comparison.tsv", "reference/gnn_ma.tsv", "reference", None
+    yield gnn / "selection_protocol.json", "panel/gnn_ma_protocol.json", "performance", None
+    for row in panel.itertuples(index=False):
+        source = {"archive": expanded / "gnn_ma_supplement", "new_training": gnn}[row.gnn_ma_source]
+        for condition in SCORES:
+            yield (source / row.uniprot / f"predictions_{condition}.parquet",
+                   f"scores/{row.familia}/{row.uniprot}/gnn_ma/{condition}.parquet",
+                   "scores", ["pair_id", "label", "score"])
+
+
 def export(workspace, destination):
     expanded = workspace / "evaluaciones_ampliadas_GNN" / "outputs"
     paper = workspace / "paper_graphmatch_bsi"
     structure = workspace / "evaluacion_estructural_ampliada_GNN"
     cases = workspace / "complete examples" / "double_crystal_pairs"
     panel = pd.read_csv(paper / "data/performance/target_panel.csv")
-    gnn = expanded / "gnn_ma_supplement"
-    gnn_panel = pd.read_csv(gnn / "selected_targets.tsv", sep="\t")
-    gnn_targets = set(gnn_panel.uniprot)
     catalog = {}
 
     def register(name, stage, source):
@@ -53,8 +71,11 @@ def export(workspace, destination):
     copy(paper / "data/performance/target_panel.csv", "panel/targets.csv", "panel")
     copy(paper / "manuscript_base/supplement.md", "panel/panel_source.md", "panel")
     copy(paper / "tables/shap_descriptor_group_composition.md", "shap/descriptor_groups.md", "shap")
-    copy(gnn / "selected_targets.tsv", "panel/gnn_ma.tsv", "performance")
-    copy(gnn / "comparison.tsv", "reference/gnn_ma.tsv", "reference")
+    for source, name, stage, columns in gnn_ma_inputs(expanded):
+        if columns is None:
+            copy(source, name, stage)
+        else:
+            select(source, name, stage, columns)
     copy(paper / "data/performance/comparison_ensembles.tsv", "reference/targets.tsv", "reference")
     copy(paper / "tables/performance_statistics.tsv", "reference/performance.tsv", "reference")
     copy(paper / "data/attention_occlusion/global_summary.tsv", "reference/attention.tsv", "reference")
@@ -73,12 +94,6 @@ def export(workspace, destination):
                        ["pair_id", "label", "score"])
             if model == "graphmatch_residual_rank":
                 copy(ens / "metrics.json", f"checkpoints/{fold}/validation_threshold.json", "checkpoints")
-        if target in gnn_targets:
-            copy(gnn / target / "best_model.pt", f"checkpoints/{fold}/gnn_ma.pt", "checkpoints")
-            copy(gnn / target / "manifest.json", f"checkpoints/{fold}/gnn_ma_run.json", "checkpoints")
-            for condition, filename in SCORES.items():
-                select(gnn / target / f"predictions_{condition}.parquet", f"scores/{fold}/gnn_ma/{condition}.parquet",
-                       "scores", ["pair_id", "label", "score"])
         if target == "P11511":
             continue
         null = (model_root / "interpretability" / MODELS[1] / target /

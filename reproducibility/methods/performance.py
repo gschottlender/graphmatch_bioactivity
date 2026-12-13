@@ -1,8 +1,5 @@
 """LOPO scores, paired effects and family-block uncertainty."""
-import importlib.util
 import itertools
-import json
-import sys
 
 import numpy as np
 import pandas as pd
@@ -11,7 +8,7 @@ from rdkit.Chem import rdFingerprintGenerator
 from sklearn.metrics import average_precision_score
 import torch
 
-from artifacts import digest, table
+from artifacts import table
 from graphmatch_bioactivity.checkpoint import load_checkpoint, resolve_device
 from graphmatch_bioactivity.inference import predict_pairs
 from graphmatch_bioactivity.metrics import enrichment_factor
@@ -25,7 +22,6 @@ SEED = 20261113
 BOOTSTRAPS = 19_999
 CONDITIONS = ("balanced", "imbalanced")
 METRICS = ("ef_2pct", "pr_auc")
-GNN_MA_SOURCE_SHA = "2c8f75a0c2ba9bb8e832d7c534817d301bff2208b9f850e59cbe63c43dc7eece"
 
 
 def align_scores(test, scores):
@@ -68,38 +64,11 @@ def infer_bsi(checkpoint, test, device, batch_size=2048):
                                for rows in pairs.split(batch_size)])
 
 
-def infer_gnn(checkpoint, test, device, batch_size, source):
-    if source is None or not source.is_file() or digest(source) != GNN_MA_SOURCE_SHA:
-        raise ValueError("GNN-MA inference requires --gnn-ma-source pointing to the pinned upstream model file")
-    spec = importlib.util.spec_from_file_location("upstream_model", source)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    from .gnn_ma import BondwiseGNNMA, GraphCache
-
-    columns = ["canonical_smiles_1", "canonical_smiles_2"]
-    cache = GraphCache(pd.unique(test[columns].to_numpy().ravel()), device)
-    pairs = np.column_stack([test[column].map(cache.ids).to_numpy(np.int64) for column in columns])
-    network = BondwiseGNNMA(14, 6, 64, num_layers=3, dropout=.2).to(device).eval()
-    network.load_state_dict(torch.load(checkpoint, weights_only=True, map_location="cpu"))
-    score = np.empty(len(pairs), dtype=np.float32)
-    order = np.argsort(cache.n_bonds[pairs].max(axis=1), kind="stable")
-    with torch.inference_mode():
-        for start in range(0, len(order), batch_size):
-            rows = order[start:start + batch_size]
-            left, right = pairs[rows].T
-            score[rows] = network(cache.batch(left), cache.batch(right)).flatten().sigmoid().cpu().numpy()
-    return score
-
-
 def score_fold(artifacts, family, target, test, model, args):
     checkpoint = artifacts.file(f"checkpoints/{family}/{target}/{model}.pt")
     device = resolve_device(args.device)
     if model == BSI:
         return infer_bsi(checkpoint, test, device)
-    if model == GNN:
-        config = json.loads(artifacts.file(f"checkpoints/{family}/{target}/gnn_ma_run.json").read_text())
-        return infer_gnn(checkpoint, test, device, config["infer_batch_size"], args.gnn_ma_source)
     loaded = load_checkpoint(checkpoint, device)
     scored, _, _ = predict_pairs(test, [loaded], device=device, batch_size=args.batch_size)
     return align_scores(test, scored)
@@ -166,9 +135,9 @@ def run(artifacts, output, args):
             for model in (BSI, GRAPH, GNN) if target in gnn_targets else (BSI, GRAPH):
                 original = pd.read_parquet(artifacts.file(f"scores/{family}/{target}/{model}/{condition}.parquet"))
                 reference = align_scores(test, original)
-                if args.source == "infer":
+                if args.source == "infer" and model != GNN:
                     inferred = score_fold(artifacts, family, target, test, model, args)
-                    tolerance = 5e-3 if model in (BSI, GNN) else 5e-4
+                    tolerance = 5e-3 if model == BSI else 5e-4
                     np.testing.assert_allclose(inferred, reference, atol=tolerance, rtol=0)
                     audit.append(dict(familia=family, uniprot=target, condition=condition, model_name=model,
                                       max_score_error=np.abs(inferred-reference).max(),

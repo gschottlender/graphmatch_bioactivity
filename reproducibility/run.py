@@ -99,7 +99,6 @@ def main():
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--source", choices=("scores", "infer"), default="scores",
                         help="Use archived FP32 scores or also replay checkpoint inference")
-    parser.add_argument("--gnn-ma-source", type=Path)
     parser.add_argument("--shap-inputs", type=Path)
     parser.add_argument("--shap-figure-from-report", action="store_true",
                         help="Render Figure 3 from the reported values, without reanalysing SHAP")
@@ -110,8 +109,6 @@ def main():
         parser.error(f"Stage names: {', '.join(STAGES)}")
     if args.batch_size < 1:
         parser.error("--batch-size must be positive")
-    if args.action == "run" and args.source == "infer" and "performance" in stages and not args.gnn_ma_source:
-        parser.error("performance --source infer requires --gnn-ma-source")
     artifacts = Artifacts.open(args.model_home, args.revision, args.offline)
     paper_stages = set(stages) - {"shap"}
     manifest = artifacts.manifest() if paper_stages else None
@@ -132,6 +129,8 @@ def main():
         inputs.add("reference")
         if manifest is not None:
             for name, entry in manifest["files"].items():
+                if entry["stage"] == "checkpoints" and Path(name).name in {"gnn_ma.pt", "gnn_ma_run.json"}:
+                    continue
                 if entry["stage"] in inputs:
                     artifacts.file(name)
         print(f"Paper inputs verified under {artifacts.home}")

@@ -32,7 +32,7 @@ def verify(artifacts, output, stages):
         compare(observed("performance", "by_target"), subset,
                 ["familia", "uniprot", "condition", "model_name"], ["pr_auc", "ef_2pct"])
         compare(observed("performance", "gnn_ma_comparison"), reference("gnn_ma"),
-                ["pfam", "uniprot", "model", "test"], ["ap", "ef2pct"])
+                ["pfam", "uniprot", "model", "test"], ["n_pairs", "ap", "ef2pct"])
         compare(observed("performance", "performance_statistics"),
                 reference("performance").query("model == 'graphmatch_residual_rank'"),
                 ["scope", "condition", "metric"], ["estimate", "ci95_low", "ci95_high", "p_two_sided", "p_holm4"])

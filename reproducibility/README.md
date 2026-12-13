@@ -51,27 +51,39 @@ existing dataset loader.
 
 Figure 1 follows the four-panel caption in the final manuscript and displays
 24 noncollapsed runs. `Figure_1_all_25` and the global summary report the full
-panel, preserving the observed failure for CYP19A1. The GNN-MA test panel
-contains the original two targets per family. The architecture and
+panel, preserving the observed failure for CYP19A1. Figure S4 compares GNN-MA
+and GraphMatch-CA on the imbalanced test for the 24 noncollapsed targets across
+five families. The architecture and
 nonstructural results render in `figures/`. The structural stages export
 numeric tables.
+
+### Reproduce the GNN-MA comparison
+
+```bash
+python reproducibility/run.py run performance
+python reproducibility/run.py verify performance
+```
+
+The performance stage downloads the archived per-pair GNN-MA scores for both
+test conditions from the [pinned Hugging Face release](https://huggingface.co/gschottlender/graphmatch-bioactivity-models/tree/85536114bee94944e521378e9ffe3b6520c9bda8/paper/v1)
+as needed. It verifies pair IDs and labels against the frozen tests, recomputes
+AP and EF₂%, and exports `performance/gnn_ma_comparison.tsv` and
+`figures/supplement/Figure_S4` in PDF, PNG and SVG. The shaded bottom row of
+Figure S4 gives equal weight to the five Pfam families. The workflow uses
+scores alone for GNN-MA and runs on CPU.
 
 ### Replay the model forward passes
 
 The default metric replay uses the archived score vectors in their original
 order, preserving the original FP32 ties at EF₂% cutoffs. These scores are
 validated against the test IDs and labels. For performance and truncation,
-`--source infer --device cuda` also reruns inference with the corresponding
-original, single-fold checkpoints and writes the fresh results separately.
+`--source infer --device cuda` also reruns inference for GraphMatch-CA and
+historical BSI where applicable, using the original single-fold checkpoints.
+It writes the fresh results separately.
 GPU inference can move nearly tied scores around the enrichment cutoff.
 The `inference_audit.tsv` file records the fresh metrics and maximum score
 difference against the archived vectors. The full truncation pass is
 substantially slower than metric replay because it scores all deletion probes.
-
-GNN-MA inference needs the exact model source file from the
-[pinned upstream revision](https://github.com/BobbyLiukeling/GNN-MA/tree/577f6b3e7d82c79f02b66d9b019690348e2dc298).
-Pass it with `--gnn-ma-source FILE`. The CLI checks its SHA-256 before
-import. Archived GNN-MA metrics can be reproduced without importing that file.
 
 ### Frozen physicochemical and SHAP inputs
 

@@ -11,7 +11,8 @@ from graphmatch_bioactivity.evaluation_data import _copy_atomic, resolve_evaluat
 from graphmatch_bioactivity.models import DEFAULT_REPO_ID, default_model_home
 
 BASE_REVISION = "8af974b0a89be19f400fcb50ffc9fe6545b4971e"
-PAPER_REVISION = "747ffef30e26887f4285ebd60f27826d0a9a0ffe"
+PAPER_REVISION = "85536114bee94944e521378e9ffe3b6520c9bda8"
+PAPER_MANIFEST_SHA256 = "1ea0008ef955fe1f04d9fd3a26ceb23782d01d401fdbcae8ab6ca8aba9b32fe0"
 PREFIX = "paper/v1"
 SHAP_PREFIX = "shap_analysis/v1"
 SHAP_REVISION = "184ea6afe0c2ffa8cadf226ff25e7a02183734c4"
@@ -60,10 +61,14 @@ class Artifacts:
     @cached_property
     def _manifest(self):
         path = self.root / "manifest.json"
-        if not path.is_file() or not self.offline and self.revision != PAPER_REVISION:
+        default_revision = self.revision == PAPER_REVISION
+        cache_valid = path.is_file() and (not default_revision or digest(path) == PAPER_MANIFEST_SHA256)
+        if not cache_valid or (not self.offline and not default_revision):
             if self.offline:
-                raise FileNotFoundError(f"Missing paper manifest at {path}")
+                raise FileNotFoundError(f"Missing or mismatched paper manifest at {path}. Run download online.")
             source = hf_hub_download(DEFAULT_REPO_ID, f"{PREFIX}/manifest.json", revision=self.revision)
+            if default_revision and digest(source) != PAPER_MANIFEST_SHA256:
+                raise ValueError("Checksum mismatch for the paper manifest")
             _copy_atomic(source, path)
         data = json.loads(path.read_text())
         if data["schema"] != 1 or data["version"] != "paper-v1":
