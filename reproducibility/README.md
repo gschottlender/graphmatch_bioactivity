@@ -7,7 +7,12 @@ artifacts and performs no fitting.
 
 ## Installation and quick start
 
-From the repository root, in a Python 3.11 environment with PyTorch 2.6 (CPU
+On Linux x86-64, run `bash install_cpu.sh --paper` or
+`bash install_cuda.sh --paper` from the repository root. Activate the
+environment using the printed command, then run `python reproducibility/run_all.py`.
+Both options require the Cairo system library.
+
+Alternatively, in a Python 3.11 environment with PyTorch 2.6 (CPU
 or a compatible CUDA build) and the Cairo system library, run
 
 ```bash

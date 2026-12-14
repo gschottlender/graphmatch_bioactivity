@@ -8,15 +8,73 @@ See the [paper reproduction guide](reproducibility/README.md) for frozen LOPO be
 
 ## Installation
 
-Use Python 3.11 and the environment for your device.
+### Automatic setup on Linux x86-64
+
+From the repository root, choose **one** installer. For an NVIDIA GPU with a
+driver that supports CUDA 12.4, run
 
 ```bash
-conda env create -f environment-cpu.yml
-conda activate graphmatch-bioactivity-cpu
-graphmatch-bioactivity --help
+bash install_cuda.sh
 ```
 
-For NVIDIA CUDA 12.4 use `environment.yml` and activate `graphmatch-bioactivity`. When PyTorch and RDKit are already installed, use `pip install -e '.[models,viz]'`. The default device is `auto`. Use `--device cuda` to require a working CUDA runtime or `--device cpu` to force CPU execution.
+For a CPU-only installation, run
+
+```bash
+bash install_cpu.sh
+```
+
+**Run the activation command printed at the end**, then try
+`graphmatch-bioactivity --help`. The installer creates a local environment
+under `.venv/cpu` or `.venv/cuda`. It uses `python3.11` with `venv` when
+available. Otherwise it uses Conda with conda-forge for Python 3.11 and pip.
+To choose a specific Python 3.11 executable, set `GRAPHMATCH_PYTHON` to its
+absolute path. Repeating the same command reuses the environment.
+
+| Environment created by the installer | CPU activation | CUDA activation |
+|---|---|---|
+| Python venv | `source .venv/cpu/bin/activate` | `source .venv/cuda/bin/activate` |
+| Conda | `conda activate "$PWD/.venv/cpu"` | `conda activate "$PWD/.venv/cuda"` |
+
+Both installers use the official PyTorch 2.6.0 wheels, install the project
+in editable mode and check dependencies, the CLI and a GraphMatch forward pass
+on the selected device. CUDA setup downloads several GB of libraries and
+requires a working NVIDIA driver. If the GPU check fails, run `nvidia-smi`
+and check the driver before retrying. The CUDA installer fails if it cannot
+run on the GPU.
+
+Optional flags work with either installer.
+
+- `--check-model` downloads or reuses the pretrained model bundle and scores
+  all six pairs in `examples/compounds.smi` with the PF00069 ensemble.
+  By default, the bundle is downloaded on first use.
+- `--paper` installs the additional [reproduction dependencies](reproducibility/README.md).
+  The system Cairo library must be available (e.g. `libcairo2` on Ubuntu).
+  Paper data are downloaded separately when running the reproduction workflow.
+
+For example, to set up the CPU environment for both workflows and test the
+pretrained ensemble, run
+
+```bash
+bash install_cpu.sh --paper --check-model
+```
+
+### Alternative installation
+
+If you prefer a named Conda environment on Linux x86-64, run either
+`conda env create -f environment-cpu.yml` followed by
+`conda activate graphmatch-bioactivity-cpu`, or
+`conda env create -f environment.yml` followed by
+`conda activate graphmatch-bioactivity` for CUDA 12.4. The YAML files use
+conda-forge for Python and pip. The PyTorch wheel is selected explicitly
+for the device. You can keep strict channel priority enabled.
+
+For an existing Python 3.11 environment, install a compatible
+[PyTorch 2.6.0 build](https://pytorch.org/get-started/previous-versions/)
+for your platform, then run `python -m pip install -e '.[models,viz]'`.
+To check an activated environment, run `python scripts/check_environment.py`
+with optional `--device cuda` or `--check-model`. CLI commands default to
+`--device auto`. Use `--device cuda` to require GPU execution or
+`--device cpu` to force CPU execution.
 
 ## Score a SMILES list with pretrained models
 
