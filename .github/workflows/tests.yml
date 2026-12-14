@@ -7,15 +7,21 @@ on:
 jobs:
   cpu-tests:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: conda-incubator/setup-miniconda@v3
         with:
-          python-version: "3.11"
-          cache: pip
+          miniforge-version: latest
+          activate-environment: ""
+          auto-activate-base: false
       - name: Install and check the CPU environment
         run: bash install_cpu.sh
+      - name: Check named environment reuse
+        run: bash install_cpu.sh --name graphmatch_bioactivity_cpu
       - name: Install test dependencies
-        run: .venv/cpu/bin/python -m pip install -e ".[dev]"
+        run: conda run -n graphmatch_bioactivity_cpu python -m pip install -e ".[dev]"
       - name: Test
-        run: .venv/cpu/bin/python -m pytest -q
+        run: conda run -n graphmatch_bioactivity_cpu python -m pytest -q

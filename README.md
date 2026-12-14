@@ -8,41 +8,39 @@ See the [paper reproduction guide](reproducibility/README.md) for frozen LOPO be
 
 ## Installation
 
-### Automatic setup on Linux x86-64
+### Conda installation on Linux x86-64
 
-From the repository root, choose **one** installer. For an NVIDIA GPU with a
-driver that supports CUDA 12.4, run
+Install Conda (Miniconda or Miniforge) and run one of the following options
+from the repository root.
+
+**NVIDIA GPU** (driver compatible with CUDA 12.4)
 
 ```bash
 bash install_cuda.sh
+conda activate graphmatch_bioactivity_gpu
+graphmatch-bioactivity --help
 ```
 
-For a CPU-only installation, run
+**CPU**
 
 ```bash
 bash install_cpu.sh
+conda activate graphmatch_bioactivity_cpu
+graphmatch-bioactivity --help
 ```
 
-**Run the activation command printed at the end**, then try
-`graphmatch-bioactivity --help`. The installer creates a local environment
-under `.venv/cpu` or `.venv/cuda`. It uses `python3.11` with `venv` when
-available. Otherwise it uses Conda with conda-forge for Python 3.11 and pip.
-To choose a specific Python 3.11 executable, set `GRAPHMATCH_PYTHON` to its
-absolute path. Repeating the same command reuses the environment.
+To choose a different environment name, use `--name` or `-n`.
 
-| Environment created by the installer | CPU activation | CUDA activation |
-|---|---|---|
-| Python venv | `source .venv/cpu/bin/activate` | `source .venv/cuda/bin/activate` |
-| Conda | `conda activate "$PWD/.venv/cpu"` | `conda activate "$PWD/.venv/cuda"` |
+```bash
+bash install_cuda.sh --name my_graphmatch
+conda activate my_graphmatch
+```
 
-Both installers use the official PyTorch 2.6.0 wheels, install the project
-in editable mode and check dependencies, the CLI and a GraphMatch forward pass
-on the selected device. CUDA setup downloads several GB of libraries and
-requires a working NVIDIA driver. If the GPU check fails, run `nvidia-smi`
-and check the driver before retrying. The CUDA installer fails if it cannot
-run on the GPU.
+Each installer creates a Python 3.11 environment, installs PyTorch 2.6.0 and
+GraphMatch, and tests the selected device. Rerun the same command to reuse
+the environment. If the name belongs to another environment, choose a new name.
 
-Optional flags work with either installer.
+Additional options for either installer include the following.
 
 - `--check-model` downloads or reuses the pretrained model bundle and scores
   all six pairs in `examples/compounds.smi` with the PF00069 ensemble.
@@ -56,17 +54,16 @@ pretrained ensemble, run
 
 ```bash
 bash install_cpu.sh --paper --check-model
+conda activate graphmatch_bioactivity_cpu
 ```
 
 ### Alternative installation
 
-If you prefer a named Conda environment on Linux x86-64, run either
-`conda env create -f environment-cpu.yml` followed by
-`conda activate graphmatch-bioactivity-cpu`, or
-`conda env create -f environment.yml` followed by
-`conda activate graphmatch-bioactivity` for CUDA 12.4. The YAML files use
-conda-forge for Python and pip. The PyTorch wheel is selected explicitly
-for the device. You can keep strict channel priority enabled.
+To create the same named environments directly from YAML, run
+`conda env create -f environment-cpu.yml` (CPU) or
+`conda env create -f environment.yml` (GPU) and use the corresponding
+activation command above. Choose either the script or the YAML file
+for each environment. Both support strict channel priority.
 
 For an existing Python 3.11 environment, install a compatible
 [PyTorch 2.6.0 build](https://pytorch.org/get-started/previous-versions/)

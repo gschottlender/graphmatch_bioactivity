@@ -7,10 +7,18 @@ artifacts and performs no fitting.
 
 ## Installation and quick start
 
-On Linux x86-64, run `bash install_cpu.sh --paper` or
-`bash install_cuda.sh --paper` from the repository root. Activate the
-environment using the printed command, then run `python reproducibility/run_all.py`.
-Both options require the Cairo system library.
+On Linux x86-64 with Conda and the Cairo system library, run these commands
+from the repository root for CPU reproduction.
+
+```bash
+bash install_cpu.sh --paper
+conda activate graphmatch_bioactivity_cpu
+python reproducibility/run_all.py
+```
+
+For CUDA 12.4, use `bash install_cuda.sh --paper` and
+`conda activate graphmatch_bioactivity_gpu`. Both installers accept
+`--name NAME` to select a custom environment.
 
 Alternatively, in a Python 3.11 environment with PyTorch 2.6 (CPU
 or a compatible CUDA build) and the Cairo system library, run

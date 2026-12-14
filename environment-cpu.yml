@@ -1,5 +1,5 @@
 # Linux x86-64. Conda provides Python, pip installs the official PyTorch wheel.
-name: graphmatch-bioactivity-cpu
+name: graphmatch_bioactivity_cpu
 channels:
   - conda-forge
   - nodefaults

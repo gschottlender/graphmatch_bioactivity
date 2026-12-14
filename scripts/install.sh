@@ -5,59 +5,70 @@ cd "$(dirname "$0")/.."
 device=${1:?Specify cpu or cuda}
 shift
 case "$device" in
-    cpu) build=cpu ;;
-    cuda) build=cu124 ;;
+    cpu) build=cpu; name=graphmatch_bioactivity_cpu ;;
+    cuda) build=cu124; name=graphmatch_bioactivity_gpu ;;
     *) echo "Expected cpu or cuda." >&2; exit 2 ;;
 esac
 paper=false
 check_model=false
-for arg in "$@"; do
-    case "$arg" in
+while (( $# )); do
+    case "$1" in
+        -n|--name)
+            if (( $# < 2 )); then
+                echo "Missing Conda environment name after $1." >&2
+                exit 2
+            fi
+            name=$2
+            shift ;;
         --paper) paper=true ;;
         --check-model) check_model=true ;;
         -h|--help)
-            echo "Usage: bash install_$device.sh [--paper] [--check-model]"
+            echo "Usage: bash install_$device.sh [--name NAME] [--paper] [--check-model]"
+            echo "  --name, -n     Conda environment name (default: $name)."
             echo "  --paper        Include the paper reproduction dependencies."
             echo "  --check-model  Download or reuse the pretrained bundle and score example pairs."
-            echo "Set GRAPHMATCH_PYTHON to a Python 3.11 executable to select the interpreter."
             exit 0 ;;
-        *) echo "Unknown option: $arg. Run bash install_$device.sh --help." >&2; exit 2 ;;
+        *) echo "Unknown option: $1. Run bash install_$device.sh --help." >&2; exit 2 ;;
     esac
+    shift
 done
+if [[ ! "$name" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ || "$name" == base || "$name" == root ]]; then
+    echo "Use a non-reserved Conda environment name, not a path or option." >&2
+    exit 2
+fi
 if [[ $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
     echo "These installers target Linux x86-64. See README.md for manual installation." >&2
     exit 1
 fi
 unset PYTHONHOME PYTHONPATH
 export PYTHONNOUSERSITE=1
-prefix="$PWD/.venv/$device"
+conda_exe=${CONDA_EXE:-conda}
+if ! command -v "$conda_exe" >/dev/null; then
+    echo "Conda is required. Install Miniconda or Miniforge and reopen your shell." >&2
+    exit 1
+fi
+base=$("$conda_exe" info --base)
+# Check all configured environment directories before allowing a noninteractive create.
+prefix=$("$conda_exe" info --json | "$base/bin/python" -c '
+import json, os, sys
+for directory in json.load(sys.stdin)["envs_dirs"]:
+    path = os.path.join(directory, sys.argv[1])
+    if os.path.lexists(path):
+        print(path)
+        break
+' "$name")
+marker=".graphmatch-$build"
+if [[ -z "$prefix" ]]; then
+    "$conda_exe" create -y --name "$name" --no-default-packages --override-channels -c conda-forge python=3.11 pip
+    prefix=$("$conda_exe" run -n "$name" printenv CONDA_PREFIX)
+    touch "$prefix/$marker"
+elif [[ ! -f "$prefix/$marker" || ! -d "$prefix/conda-meta" ]]; then
+    echo "Environment '$name' already exists and was not created by this installer. Choose another name with --name." >&2
+    exit 1
+fi
 python="$prefix/bin/python"
-marker="$prefix/.graphmatch-$build"
-if [[ ! -f "$marker" ]]; then
-    if [[ -e "$prefix" ]]; then
-        echo "Refusing to overwrite $prefix. Move it aside before retrying." >&2
-        exit 1
-    fi
-    interpreter=${GRAPHMATCH_PYTHON:-python3.11}
-    conda_exe=${CONDA_EXE:-conda}
-    if command -v "$interpreter" >/dev/null; then
-        "$interpreter" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3,11) else "Python 3.11 is required")'
-        "$interpreter" -m venv "$prefix"
-    elif [[ -z ${GRAPHMATCH_PYTHON:-} ]] && command -v "$conda_exe" >/dev/null; then
-        "$conda_exe" create -y --prefix "$prefix" --no-default-packages --override-channels -c conda-forge python=3.11 pip
-    else
-        echo "Install Python 3.11 with venv or Conda, or set GRAPHMATCH_PYTHON to a Python 3.11 executable." >&2
-        exit 1
-    fi
-    touch "$marker"
-fi
-if [[ -d "$prefix/conda-meta" ]]; then
-    printf -v activate 'conda activate %q' "$prefix"
-else
-    printf -v activate 'source %q' "$prefix/bin/activate"
-fi
-echo "Environment: $prefix"
-"$python" -m pip install --upgrade pip
+echo "Conda environment: $name ($prefix)"
+"$python" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3,11) else "Python 3.11 is required")'
 "$python" -m pip install "torch==2.6.0+$build" --index-url "https://download.pytorch.org/whl/$build"
 deps=(-e '.[models,viz]')
 if $paper; then
@@ -71,4 +82,4 @@ if $paper; then checks+=(--paper); fi
 if $check_model; then checks+=(--check-model); fi
 "$python" scripts/check_environment.py "${checks[@]}"
 echo "GraphMatch is ready. Activate it in your shell with:"
-echo "  $activate"
+echo "  conda activate $name"
