@@ -86,5 +86,8 @@ def test_ensemble_smi_scoring_and_fragment_export(checkpoints):
         svg, = (checkpoints / mode / "figures").glob("*.svg")
         root = ElementTree.parse(svg).getroot()
         assert root.get("viewBox") == "0 0 1000 400"
-        assert not root.findall(".//{*}rect")  # No opaque background behind either ligand.
+        background, = root.findall(".//{*}rect")
+        assert root[0] is background
+        assert background.get("fill") == "#FFFFFF"
+        assert background.get("width") == background.get("height") == "100%"
         assert root.findall(".//{*}path")

@@ -321,13 +321,16 @@ def _write_sdf(records, path):
 
 
 def _draw_pair(molecules, highlights, destination):
-    """Draw two equal panels on a transparent canvas for SVG export."""
+    """Draw two equal ligand panels on one white SVG canvas."""
     svg = Draw.MolsToGridImage(
         list(molecules), molsPerRow=2, subImgSize=(500, 400),
         legends=["Ligand A", "Ligand B"], useSVG=True, clearBackground=False,
         highlightAtomLists=[sorted(atoms) for atoms in highlights],
     )
-    Path(destination).write_text(svg, encoding="utf-8")
+    # Keep the background independent of RDKit's individual drawing panels.
+    start = svg.index(">", svg.index("<svg")) + 1
+    background = '\n<rect width="100%" height="100%" fill="#FFFFFF"/>'
+    Path(destination).write_text(svg[:start] + background + svg[start:], encoding="utf-8")
 
 
 def _classify_fragment_groups(frame, occlusion_low_quantile, occlusion_high_quantile):
