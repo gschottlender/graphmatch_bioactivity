@@ -30,12 +30,14 @@ def figures(stage, artifacts, output, data):
     elif stage == "performance":
         from figures import plot_gnn_ma_comparison, plot_performance, plot_target_performance
 
+        extra = destination / "additional" / stage
+        extra.mkdir(parents=True, exist_ok=True)
         scores, stats, _, families, gnn_panel, comparison = data
         index = ["scope", "condition", "metric"]
         estimates = pd.concat([families, stats.assign(familia="GLOBAL")[families.columns]])
         plot_performance.draw_families(estimates.query("scope == '24_noncollapsed'"), destination, "Figure_1")
-        plot_performance.draw_families(estimates.query("scope == '25_all'"), destination, "Figure_1_all_25")
-        plot_performance.draw_global(stats.set_index(index), destination)
+        plot_performance.draw_families(estimates.query("scope == '25_all'"), extra, "Figure_1_all_25")
+        plot_performance.draw_global(stats.set_index(index), extra)
         plot_target_performance.main(panel, scores, supplement / "Table_S3.png")
         plot_gnn_ma_comparison.plot(gnn_panel, comparison, supplement / "Figure_S4")
     elif stage == "attention":
@@ -48,6 +50,10 @@ def figures(stage, artifacts, output, data):
 
         pairs = pd.read_parquet(artifacts.file("anchors/PF00069/P24941/selected_partners.parquet"))
         plot_anchor_supplement.main(data[0], pairs, panel, supplement, artifacts.file("attention/relations.parquet"))
+    elif stage == "contacts":
+        from figures import plot_structural_contact_ratios
+
+        plot_structural_contact_ratios.draw(output / stage, destination)
     elif stage == "shap":
         from figures import plot_descriptor_heatmap, plot_shap_descriptor_groups
 
@@ -69,7 +75,8 @@ def run_stage(name, artifacts, output, args):
     if name == "performance":
         return performance.run(artifacts, directory, args)
     if name == "attention":
-        return analyses.attention(artifacts, directory, args)
+        extra = None if args.no_figures else output / "figures" / "additional" / name
+        return analyses.attention(artifacts, directory, extra)
     if name == "anchors":
         return analyses.anchors(artifacts, directory)
     if name == "truncation":
@@ -115,11 +122,13 @@ def main():
     if args.action == "download":
         if "shap" in stages:
             artifacts.shap_inputs()
-        inputs = paper_stages | {"panel"}
+        inputs = paper_stages.copy()
         if "anchors" in inputs:
             inputs.add("attention")
-        if inputs & {"panel", "cases"}:
-            inputs |= {"panel", "cases"}
+        if "attention" in inputs:
+            inputs.add("panel")
+        if "panel" in paper_stages:
+            inputs.add("cases")
         if inputs & {"performance", "truncation"}:
             inputs |= {"panel", "checkpoints", "scores"}
             panel = pd.read_csv(artifacts.file("panel/targets.csv"))
@@ -129,6 +138,8 @@ def main():
         inputs.add("reference")
         if manifest is not None:
             for name, entry in manifest["files"].items():
+                if paper_stages == {"contacts"} and not name.startswith(("contacts/", "reference/contacts_")):
+                    continue
                 if entry["stage"] == "checkpoints" and Path(name).name in {"gnn_ma.pt", "gnn_ma_run.json"}:
                     continue
                 if entry["stage"] in inputs:
@@ -145,7 +156,7 @@ def main():
             continue
         try:
             data = run_stage(stage, artifacts, output, args)
-            if not args.no_figures and stage not in {"truncation", "contacts", "cases"}:
+            if not args.no_figures and stage not in {"truncation", "cases"}:
                 figures(stage, artifacts, output, data)
             mode = "rendered_from_report" if stage == "shap" and args.shap_figure_from_report else "complete"
             status[stage] = {"status": mode}

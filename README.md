@@ -4,7 +4,7 @@ GraphMatch scores pairs of molecules for shared target binding learned from bioa
 
 ## Reproduce the paper
 
-See the [paper reproduction guide](reproducibility/README.md) for frozen LOPO benchmarks, fragment analyses, and structural contact statistics. The paper scripts use the same local artifact directory as prediction.
+See the [paper reproduction guide](reproducibility/README.md) for frozen LOPO benchmarks, fragment analyses, and structural contact figures (Figure 4 and Figures S8–S9). These figures use archived contact annotations and can be reproduced offline after the initial download. The paper scripts use the same local artifact directory as prediction.
 
 ## Installation
 

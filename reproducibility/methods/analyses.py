@@ -15,7 +15,7 @@ from .contact_statistics import holm
 from .performance import CONDITIONS, GRAPH, METRICS, align_scores, frozen_frame
 
 
-def attention(artifacts, output, args):
+def attention(artifacts, output, figure_dir):
     relations = pd.read_parquet(artifacts.file("attention/relations.parquet"))
     panel = pd.read_csv(artifacts.file("panel/targets.csv"))
     order = {target: index for index, target in enumerate(panel.uniprot)}
@@ -32,7 +32,7 @@ def attention(artifacts, output, args):
             fragment_rows.delta_both_logit_recomputed.to_numpy() - median.to_numpy())
     frame = per_target(relations)
     global_attention.build_global_attention_analysis(
-        relations, frame, output, render_figures=not args.no_figures,
+        relations, frame, output, figure_dir=figure_dir,
     )
     path = output / "global_summary.tsv"
     summary = pd.read_csv(path, sep="\t")

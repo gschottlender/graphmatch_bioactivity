@@ -715,16 +715,16 @@ def write_anchor_figures(
             frequency = dict(zip(atoms["atom_index"], atoms["joint_top_frequency"]))
             consensus = dict(zip(atoms["atom_index"], atoms["joint_consensus_medoid"]))
             first_image = _frequency_image(
-                molecule, frequency, "Frecuencia: atencion alta + oclusion alta"
+                molecule, frequency, "High attention and high occlusion frequency"
             )
             second_image = _frequency_image(
-                molecule, consensus, "Fragmento consenso (medoide)"
+                molecule, consensus, "Consensus fragment (medoid)"
             )
             atom_column = "joint_anchor_atoms_json"
             partner_atom_column = "joint_partner_atoms_json"
-            matrix_title = "Fragmento conjunto seleccionado por comparación"
-            overlap_title = "Jaccard entre fragmentos conjuntos"
-            first_title, second_title = "Frecuencia de reutilización", "Región consenso"
+            matrix_title = "Jointly selected fragment per comparison"
+            overlap_title = "Jaccard overlap of jointly selected fragments"
+            first_title, second_title = "Selection frequency", "Consensus region"
         else:
             attention_frequency = dict(
                 zip(atoms["atom_index"], atoms["attention_top_frequency"])
@@ -733,16 +733,16 @@ def write_anchor_figures(
                 zip(atoms["atom_index"], atoms["occlusion_top_frequency"])
             )
             first_image = _frequency_image(
-                molecule, attention_frequency, "Frecuencia en fragmento top-atención"
+                molecule, attention_frequency, "Frequency in the highest-attention fragment"
             )
             second_image = _frequency_image(
-                molecule, occlusion_frequency, "Frecuencia en fragmento top-oclusión"
+                molecule, occlusion_frequency, "Frequency in the highest-occlusion fragment"
             )
             atom_column = "attention_anchor_atoms_json"
             partner_atom_column = "attention_partner_atoms_json"
-            matrix_title = "Fragmento top-atención por comparación"
-            overlap_title = "Jaccard entre fragmentos top-atención"
-            first_title, second_title = "Consenso de atención", "Consenso de oclusión"
+            matrix_title = "Highest-attention fragment per comparison"
+            overlap_title = "Jaccard overlap of highest-attention fragments"
+            first_title, second_title = "Attention consensus", "Occlusion consensus"
         inclusion_matrix = np.asarray(
             [[index in atom_set(value) for index in atoms["atom_index"]] for value in group[atom_column]],
             dtype=float,
@@ -756,15 +756,15 @@ def write_anchor_figures(
         axes[0, 0].imshow(first_image); axes[0, 0].axis("off"); axes[0, 0].set_title(first_title)
         axes[0, 1].imshow(second_image); axes[0, 1].axis("off"); axes[0, 1].set_title(second_title)
         image = axes[1, 0].imshow(inclusion_matrix, aspect="auto", cmap="Blues", vmin=0, vmax=1)
-        axes[1, 0].set(xlabel="Átomo de la molécula ancla", ylabel="Compañero TP", title=matrix_title)
+        axes[1, 0].set(xlabel="Anchor atom", ylabel="True-positive partner", title=matrix_title)
         axes[1, 0].set_yticks(range(len(group)), [str(value)[:18] for value in group["partner_id"]], fontsize=7)
         axes[1, 0].set_xticks(range(len(atoms)), atoms["atom_index"], fontsize=7)
         fig.colorbar(image, ax=axes[1, 0], fraction=0.04)
         image = axes[1, 1].imshow(overlap, cmap="viridis", vmin=0, vmax=1)
-        axes[1, 1].set(xlabel="Compañero TP", ylabel="Compañero TP", title=overlap_title)
+        axes[1, 1].set(xlabel="True-positive partner", ylabel="True-positive partner", title=overlap_title)
         fig.colorbar(image, ax=axes[1, 1], fraction=0.04)
         fig.suptitle(
-            f"Consenso de fragmentos · ancla {anchor} · {int(record.n_tp_partners)} TP",
+            f"Fragment consensus · anchor {anchor} · {int(record.n_tp_partners)} TP",
             fontsize=16,
         )
         fig.tight_layout(rect=(0, 0, 1, 0.96))
@@ -792,7 +792,7 @@ def write_anchor_figures(
                     f"TP score={float(row.score):.3f}  "
                     f"Δlogit={float(row.attention_delta_anchor_logit):.3f}"
                 )
-            legends.extend([f"Ancla vs {str(row.partner_id)[:16]}", detail])
+            legends.extend([f"Anchor vs {str(row.partner_id)[:16]}", detail])
             highlights.extend([
                 sorted(atom_set(getattr(row, atom_column))),
                 sorted(atom_set(getattr(row, partner_atom_column))),

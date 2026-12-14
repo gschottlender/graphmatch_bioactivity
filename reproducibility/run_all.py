@@ -14,9 +14,15 @@ ROOT = Path(__file__).resolve().parent
 LOG = logging.getLogger(__name__)
 REQUIRED_OUTPUTS = (
     "figures/Figure_1.pdf",
-    "figures/Figure_1_all_25.pdf",
+    "figures/additional/performance/Figure_1_all_25.pdf",
+    "figures/additional/performance/Performance_global_summary.pdf",
+    "figures/additional/attention/forest_attention_occlusion.pdf",
+    "figures/additional/attention/scatter_attention_occlusion_global.pdf",
+    "figures/additional/attention/rank1_vs_lower_attention_fragments.pdf",
     "figures/Figure_2_attention_occlusion_example_DRD2.pdf",
     "figures/Figure_3.pdf",
+    *(f"figures/{stem}.{ext}" for stem in ("Figure_4", "supplement/Figure_S8", "supplement/Figure_S9")
+      for ext in ("pdf", "svg", "png")),
     "figures/supplement/Table_S1.png",
     "figures/supplement/Figure_S_model_architectures.pdf",
     "figures/supplement/Table_S3.png",

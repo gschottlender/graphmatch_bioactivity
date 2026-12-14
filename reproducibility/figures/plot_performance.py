@@ -106,7 +106,7 @@ def draw_global(stats, output):
                          f'[{format_delta(row.ci95_low, decimals)}, {format_delta(row.ci95_high, decimals)}]')
                 numbers.text(0, y, label, fontsize=6.3, va='center', color=INK if j == 0 else MUTED)
     fig.text(.51, .115, 'GraphMatch-CA − historical BSI', fontsize=8.5, ha='center', weight='semibold')
-    fig.text(.51, .06, 'Equal weight per family  ·  Pointwise 95% bootstrap intervals  ·  Positive values favor GraphMatch',
+    fig.text(.51, .06, 'Equal weight per family  ·  Pointwise 95% bootstrap intervals  ·  Positive values favor GraphMatch-CA',
              fontsize=7, ha='center', color=MUTED)
     save(fig, output, 'Performance_global_summary')
 

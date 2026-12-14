@@ -267,11 +267,11 @@ def _forest_plot(proteins, families, global_rho, global_ci, output, dpi):
         )
     axis.axvline(0, color="#555555", linewidth=1)
     axis.axvline(global_rho, color="#111111", linestyle="--", linewidth=1.4,
-                 label=f"Global jerárquico ρ={global_rho:.3f} [{global_ci[0]:.3f}, {global_ci[1]:.3f}]")
+                 label=f"Family-balanced ρ={global_rho:.3f} [{global_ci[0]:.3f}, {global_ci[1]:.3f}]")
     axis.set_yticks(y, [f"{row.familia} · {row.uniprot}" for row in ordered.itertuples()])
     axis.invert_yaxis()
-    axis.set_xlabel("Spearman ρ: atención normalizada vs oclusión sobre nulo emparejado")
-    axis.set_title("Consistencia de atención–oclusión en verdaderos positivos", fontweight="bold")
+    axis.set_xlabel("Spearman ρ for relative attention and control-adjusted occlusion")
+    axis.set_title("Attention and occlusion in true-positive pairs", fontweight="bold")
     axis.grid(axis="x", alpha=0.2)
     axis.legend(frameon=False, loc="lower right")
     _save_figure(fig, output, "forest_attention_occlusion", dpi)
@@ -296,13 +296,13 @@ def _scatter_plot(frame, global_rho, global_ci, output, dpi):
         y=("occlusion_percentile_within_protein", "median"),
     )
     axis.plot(trend.x, trend.y, color="#111111", marker="o", linewidth=2.2,
-              label="Medianas por decil")
-    axis.set(xlabel="Percentil de atención dentro de cada proteína",
-             ylabel="Percentil de oclusión ajustada dentro de cada proteína",
+              label="Decile medians")
+    axis.set(xlabel="Within-target attention percentile",
+             ylabel="Within-target adjusted occlusion percentile",
              xlim=(0, 1.02), ylim=(0, 1.02))
     axis.set_title(
-        f"Relación global en TP · ρ={global_rho:.3f} "
-        f"(IC95% {global_ci[0]:.3f}–{global_ci[1]:.3f})",
+        f"True-positive pairs · ρ={global_rho:.3f} "
+        f"(95% CI {global_ci[0]:.3f}–{global_ci[1]:.3f})",
         fontweight="bold",
     )
     axis.grid(alpha=0.18)
@@ -316,23 +316,23 @@ def _contrast_plot(contrasts, estimate, interval, fraction, fraction_interval, o
     fig, axes = plt.subplots(1, 2, figsize=(13, 5.5))
     axes[0].boxplot(distributions, tick_labels=families, showfliers=False)
     axes[0].axhline(0, color="#555555", linestyle="--")
-    axes[0].set_ylabel("Exceso de oclusión: rango 1 − media rangos 2/3")
-    axes[0].set_title("Contraste dentro de cada par", fontweight="bold")
+    axes[0].set_ylabel("Adjusted occlusion (rank 1 − lower-rank mean)")
+    axes[0].set_title("Within-pair differences", fontweight="bold")
     axes[0].tick_params(axis="x", rotation=30)
     family_fraction = (
         contrasts.groupby(["familia", "uniprot"]).rank1_greater.mean()
         .groupby("familia").mean().reindex(families)
     )
     axes[1].bar(families, family_fraction, color=[COLORS[i % len(COLORS)] for i in range(len(families))])
-    axes[1].axhline(0.5, color="#555555", linestyle="--", label="Azar: 0,5")
+    axes[1].axhline(0.5, color="#555555", linestyle="--", label="Reference (0.5)")
     axes[1].set_ylim(0, 1)
-    axes[1].set_ylabel("Fracción de pares con rango 1 más oclusivo")
-    axes[1].set_title("Consistencia por familia", fontweight="bold")
+    axes[1].set_ylabel("Fraction of pairs with rank 1 above the lower-rank mean")
+    axes[1].set_title("Consistency across families", fontweight="bold")
     axes[1].tick_params(axis="x", rotation=30)
     axes[1].legend(frameon=False)
     fig.suptitle(
-        f"Rango 1: Δ global={estimate:.3f} [{interval[0]:.3f}, {interval[1]:.3f}] · "
-        f"fracción={fraction:.3f} [{fraction_interval[0]:.3f}, {fraction_interval[1]:.3f}]",
+        f"Rank 1 · Global Δ={estimate:.3f} [{interval[0]:.3f}, {interval[1]:.3f}] · "
+        f"fraction={fraction:.3f} [{fraction_interval[0]:.3f}, {fraction_interval[1]:.3f}]",
         fontweight="bold",
     )
     fig.tight_layout()
@@ -348,7 +348,7 @@ def build_global_attention_analysis(
     seed=10,
     dpi=180,
     exclusions=None,
-    render_figures=True,
+    figure_dir=None,
 ):
     """Create family-balanced statistics without treating fragments as independent."""
     output_dir = Path(output_dir)
@@ -482,11 +482,11 @@ def build_global_attention_analysis(
     table(output_dir / "leave_one_family_out.tsv", pd.DataFrame(leave_out))
     table(output_dir / "excluded_inputs.tsv", pd.DataFrame(exclusions or []))
     write_json(output_dir / "heterogeneity.json", meta)
-    if render_figures:
-        _forest_plot(proteins, families, global_rho, global_ci, output_dir, dpi)
-        _scatter_plot(frame, global_rho, global_ci, output_dir, dpi)
+    if figure_dir is not None:
+        _forest_plot(proteins, families, global_rho, global_ci, figure_dir, dpi)
+        _scatter_plot(frame, global_rho, global_ci, figure_dir, dpi)
         _contrast_plot(contrasts, contrast_estimate, contrast_ci, fraction_estimate,
-                       fraction_ci, output_dir, dpi)
+                       fraction_ci, figure_dir, dpi)
     manifest = {
         "scope": "Correctly classified true-positive molecular pairs only",
         "primary_analysis": f"{PRIMARY_X} vs {PRIMARY_Y}",

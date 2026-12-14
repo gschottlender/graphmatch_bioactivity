@@ -46,16 +46,55 @@ existing dataset loader.
 | `anchors` | Original selected anchor–partner correspondence IDs, atom memberships and molecules | Figure S6, cross-scaffold and all-partner overlap, connected-subgraph nulls, BH-adjusted values, and consensus summaries. |
 | `truncation` | Original pair scores for the intact and reduced ligands, including the three random controls per method | AP, ROC-AUC and EF₂% by test and target and the equally family-weighted results reported in the main text. |
 | `shap` | Frozen held-out AUROC and feature-level SHAP attributions | Family AUROC, grouped SHAP effects, the revised Figure 3 and Table S7. See the artifact requirements below. |
-| `contacts` | Per-ligand fragment rank summaries, frozen Arpeggio annotations and atom mappings | Numerical inputs to Figure 4 and Figures S8–S9. Recreates quartile labels, matched fragments, contact counts, HRF/LRF ratios and scaffold-block statistics for the three rankings. |
+| `contacts` | Per-ligand fragment rank summaries, frozen Arpeggio annotations and atom mappings | Figure 4 and Figures S8–S9. Recreates quartile labels, matched fragments, contact counts, HRF/LRF ratios and scaffold-block statistics for the three rankings. |
 | `cases` | Fixed candidate score vectors, selected fragment atoms and verified crystallographic contacts | Numerical inputs to Figure 5 and Figures S10–S11. Reconstructs rank intervals and common substructures and exports the shared contacts and original fragment occlusion values. |
 
 Figure 1 follows the four-panel caption in the final manuscript and displays
 24 noncollapsed runs. `Figure_1_all_25` and the global summary report the full
 panel, preserving the observed failure for CYP19A1. Figure S4 compares GNN-MA
 and GraphMatch-CA on the imbalanced test for the 24 noncollapsed targets across
-five families. The architecture and
-nonstructural results render in `figures/`. The structural stages export
-numeric tables.
+five families.
+
+Main figures are saved in `figures/` and supplementary figures and tables
+in `figures/supplement/`. Additional plots are grouped by analysis in
+`figures/additional/`. The `performance/` subfolder contains the 25-target
+comparison and global summary. The `attention/` subfolder contains the
+additional forest plot, percentile scatter plot and within-pair rank contrast.
+Use a fresh output directory to keep earlier runs separate.
+
+### Reproduce the structural contact figures
+
+Run the download once with internet access. The remaining steps work offline.
+
+```bash
+python reproducibility/run.py download contacts
+python reproducibility/run.py run contacts --offline
+python reproducibility/run.py verify contacts --offline
+```
+
+The [pinned contact archive](https://huggingface.co/gschottlender/graphmatch-bioactivity-models/tree/85536114bee94944e521378e9ffe3b6520c9bda8/paper/v1/contacts)
+contains Arpeggio contact records, ligand atom mappings and fragment ranks for
+ten targets. Reproduction starts from these annotations and requires neither
+Arpeggio nor access to the PDB. The script reconstructs the ligand-level counts
+and checks them against the archived counts before calculating statistics.
+Verification compares all 120 target-by-contact results across the three rankings
+with the archived references, including ratios, intervals and Holm-adjusted P values.
+
+| Fragment ranking | Recomputed statistics | Figure (PDF, SVG and PNG) |
+|---|---|---|
+| Mean attention and occlusion rank | `contacts/mean_rank/statistics.tsv` | `figures/Figure_4` |
+| Attention alone | `contacts/attention/statistics.tsv` | `figures/supplement/Figure_S8` |
+| Occlusion alone | `contacts/occlusion/statistics.tsv` | `figures/supplement/Figure_S9` |
+
+Each cell shows the ratio of mean contacts per high-relevance fragment (HRF)
+to mean contacts per low-relevance fragment (LRF), with equal weight per ligand.
+`LRF = 0` indicates contacts only in HRFs. A dash means neither group had contacts.
+The original contact figures used Matplotlib 3.9.4 with DejaVu Sans. To match
+their typography, include `matplotlib==3.9.4` in the installation command.
+Other supported versions can render text slightly differently.
+
+The separate `cases` stage exports numerical results for the double-crystal
+examples without rendering the three-dimensional structures.
 
 For the crystallographic case studies, RDKit computes the maximum common
 substructure of the two highlighted fragments by matching element,
