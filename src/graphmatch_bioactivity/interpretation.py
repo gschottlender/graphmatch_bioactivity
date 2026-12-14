@@ -320,14 +320,14 @@ def _write_sdf(records, path):
     os.replace(temporary, path)
 
 
-def _draw_pair(molecule_a, molecule_b, fragments, destination):
-    colors = [(0.9, .25, .22), (.16, .55, .78), (.22, .66, .38)]
-    highlights_a = [list(fragment.atoms_a) for fragment in fragments]
-    highlights_b = [list(fragment.atoms_b) for fragment in fragments]
-    svg = Draw.MolsToGridImage([molecule_a, molecule_b], molsPerRow=2, subImgSize=(500, 400),
-                               legends=["Molecule A", "Molecule B"], useSVG=True,
-                               highlightAtomLists=[sum(highlights_a, []), sum(highlights_b, [])])
-    Path(destination).write_text(str(svg))
+def _draw_pair(molecules, highlights, destination):
+    """Draw two equal panels on a transparent canvas for SVG export."""
+    svg = Draw.MolsToGridImage(
+        list(molecules), molsPerRow=2, subImgSize=(500, 400),
+        legends=["Ligand A", "Ligand B"], useSVG=True, clearBackground=False,
+        highlightAtomLists=[sorted(atoms) for atoms in highlights],
+    )
+    Path(destination).write_text(svg, encoding="utf-8")
 
 
 def _classify_fragment_groups(frame, occlusion_low_quantile, occlusion_high_quantile):
@@ -538,8 +538,11 @@ def explain_pairs(frame: pd.DataFrame, models, output_dir, *, device="auto", rad
                                 mutual_attention=explanation["mutual_attention"],
                                 seeds=np.asarray([item.seed for item in loaded]))
         if draw:
-            _draw_pair(molecule_a, molecule_b, fragments,
-                       figure_dir / f"{_safe_name(pair_id)}.svg")
+            highlights = (
+                {atom for fragment in fragments for atom in fragment.atoms_a},
+                {atom for fragment in fragments for atom in fragment.atoms_b},
+            )
+            _draw_pair((molecule_a, molecule_b), highlights, figure_dir / f"{_safe_name(pair_id)}.svg")
         print(f"[EXPLAIN] {pair_id}: score={explanation['probabilities'].mean():.4f}, fragments={len(fragments)}", flush=True)
     pair_frame, atom_frame, fragment_frame = map(pd.DataFrame, (pair_rows, atom_rows, fragment_rows))
     fragment_frame, occlusion_thresholds = _classify_fragment_groups(

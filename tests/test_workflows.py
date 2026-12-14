@@ -2,6 +2,7 @@ from dataclasses import asdict
 from itertools import combinations
 import json
 from pathlib import Path
+from xml.etree import ElementTree
 
 import numpy as np
 import pandas as pd
@@ -14,6 +15,7 @@ from graphmatch_bioactivity.config import ModelConfig
 from graphmatch_bioactivity.data import audit_splits
 from graphmatch_bioactivity.fragment_ranking import explain_ranked_neighborhoods
 from graphmatch_bioactivity.inference import predict_pairs
+from graphmatch_bioactivity.interpretation import explain_pairs
 from graphmatch_bioactivity.models import load_model_reference
 from graphmatch_bioactivity.smi import pair_rows, predict_smi, prepare_smi_training, read_smi
 
@@ -71,11 +73,18 @@ def test_ensemble_smi_scoring_and_fragment_export(checkpoints):
     separate = [predict_pairs(frame, load_models(item.checkpoint_path, "cpu"), device="cpu")[0].score
                 for item in models]
     np.testing.assert_allclose(frame.score, np.mean(separate, axis=0), atol=1e-6)
+    explain_pairs(frame.iloc[:1], models, checkpoints / "attention", device="cpu", draw=True)
     for mode in ("occlusion", "combined"):
         output = checkpoints / mode
         fragments = explain_ranked_neighborhoods(frame.iloc[:1], models, output,
-                                                  device="cpu", limit=2, rank_by=mode)
+                                                  device="cpu", limit=2, rank_by=mode, draw=True)
         assert len(fragments) == 4
         assert np.isfinite(fragments.delta_logit).all()
         assert len([mol for mol in Chem.SDMolSupplier(str(output / "ranked_fragments.sdf"),
                                                       sanitize=False) if mol]) == 4
+    for mode in ("attention", "occlusion", "combined"):
+        svg, = (checkpoints / mode / "figures").glob("*.svg")
+        root = ElementTree.parse(svg).getroot()
+        assert root.get("viewBox") == "0 0 1000 400"
+        assert not root.findall(".//{*}rect")  # No opaque background behind either ligand.
+        assert root.findall(".//{*}path")

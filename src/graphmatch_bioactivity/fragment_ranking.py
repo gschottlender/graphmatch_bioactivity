@@ -8,13 +8,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from rdkit import Chem
-from rdkit.Chem import Draw
 from scipy.stats import rankdata
 
 from .checkpoint import resolve_device
 from .inference import prepare_graph_inputs
 from .interpretation import (
-    _fragment_smiles, _safe_name, _score, _write_sdf, atom_environment,
+    _draw_pair, _fragment_smiles, _safe_name, _score, _write_sdf, atom_environment,
     explain_pair, extract_fragment_molecule, prune_graph,
 )
 from .io import normalize_pairs, write_json, write_table
@@ -94,10 +93,7 @@ def explain_ranked_neighborhoods(frame, models, output_dir, *, device="auto", ra
         if draw:
             destination = output / "figures"
             destination.mkdir(exist_ok=True)
-            svg = Draw.MolsToGridImage(list(molecules), legends=["Ligand A", "Ligand B"],
-                                       highlightAtomLists=[sorted(atoms) for atoms in highlights],
-                                       useSVG=True)
-            (destination / f"{stem}.svg").write_text(svg, encoding="utf-8")
+            _draw_pair(molecules, highlights, destination / f"{stem}.svg")
     fragments = pd.DataFrame.from_records(records, columns=COLUMNS)
     write_table(fragments, output / "ranked_fragments.parquet")
     write_table(fragments, output / "ranked_fragments.tsv")
