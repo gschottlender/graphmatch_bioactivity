@@ -1,4 +1,4 @@
-"""Draw the global and by-family GraphMatch versus historical BSI figures."""
+"""Draw the global and by-family GraphMatch-CA versus BSI figures."""
 
 import argparse
 import os
@@ -105,7 +105,7 @@ def draw_global(stats, output):
                 label = (f'{format_delta(row.estimate, decimals)} '
                          f'[{format_delta(row.ci95_low, decimals)}, {format_delta(row.ci95_high, decimals)}]')
                 numbers.text(0, y, label, fontsize=6.3, va='center', color=INK if j == 0 else MUTED)
-    fig.text(.51, .115, 'GraphMatch-CA − historical BSI', fontsize=8.5, ha='center', weight='semibold')
+    fig.text(.51, .115, 'GraphMatch-CA − BSI', fontsize=8.5, ha='center', weight='semibold')
     fig.text(.51, .06, 'Equal weight per family  ·  Pointwise 95% bootstrap intervals  ·  Positive values favor GraphMatch-CA',
              fontsize=7, ha='center', color=MUTED)
     save(fig, output, 'Performance_global_summary')
@@ -165,7 +165,7 @@ def draw_families(estimates, output, stem):
             for family, y in zip(ids, y_positions):
                 marker = 'D' if family == 'GLOBAL' else 'o'
                 point(ax, selected.loc[family], y, COLORS[condition], filled=True, marker=marker)
-    fig.text(.5, .095, 'GraphMatch-CA − historical BSI  ·  Pointwise 95% bootstrap intervals',
+    fig.text(.5, .095, 'GraphMatch-CA − BSI  ·  Pointwise 95% bootstrap intervals',
              fontsize=7.9, ha='center')
     fig.text(.5, .057, 'Target counts in parentheses  ·  Diamonds show the global mean with equal weight per family',
              fontsize=7.1, ha='center', color=MUTED)

@@ -1,4 +1,4 @@
-"""Draw the historical BSI and GraphMatch-CA architectures."""
+"""Draw the BSI and GraphMatch-CA architectures."""
 
 import io
 import json
@@ -136,7 +136,7 @@ def draw(example, output):
         label(41, y, title, size=11.5, weight="bold", ha="left")
         ax.hlines(y + 15, 18, 500, colors=RULE, lw=.8)
 
-    panel(20, "A", "Historical BSI")
+    panel(20, "A", "BSI")
     steps = [
         ("Morgan fingerprints", "1,024 bits · radius 2"),
         ("Sum fingerprints", r"$f_A + f_B$"),
