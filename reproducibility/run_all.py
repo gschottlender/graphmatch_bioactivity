@@ -69,7 +69,7 @@ def summarize(output):
              ["scope", "condition", "metric", "estimate", "ci95_low", "ci95_high", "p_holm4"]])
     comparison = load("performance/gnn_ma_comparison.tsv").query("test == 'imbalanced'")
     gnn_ma = comparison.groupby(["pfam", "model"])[["ap", "ef2pct"]].mean()
-    show("GNN-MA comparison, 1:10 (equal weight per Pfam family)",
+    show("GNN-MA comparison, 1:100 (equal weight per Pfam family)",
          gnn_ma.groupby("model").mean().reset_index())
     show("Attention, occlusion and top-ranked correspondence",
          load("attention/global_summary.tsv")[
@@ -77,7 +77,7 @@ def summarize(output):
     show("Anchor recurrence", load("anchors/global.tsv")[
         ["n_anchors", "median_pairwise_jaccard", "median_cross_scaffold_jaccard",
          "robust_consensus_fraction"]])
-    show("Truncation, 1:10",
+    show("Truncation, 1:100",
          load("truncation/global_means.tsv").query("condition == 'imbalanced'")[
              ["variant", "pr_auc", "roc_auc", "ef_2pct"]])
     show("Physicochemical classifier AUROC",
@@ -93,7 +93,8 @@ def summarize(output):
          load("cases/case_metrics.tsv")[["target", "n_candidates", "graphmatch_rank_best",
                                         "graphmatch_rank_worst", "tanimoto_rank_best",
                                         "tanimoto_rank_worst", "chemberta_rank_best",
-                                        "chemberta_rank_worst"]])
+                                        "chemberta_rank_worst", "bsi_rank_best", "gnn_ma_rank_best",
+                                        "gnn_ma_reversed_rank_best"]])
 
 
 def main():

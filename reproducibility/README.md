@@ -46,15 +46,54 @@ provides the evaluation sets and the versioned paper inputs. The cache is
 `models/` in a source checkout and the user cache in an installed environment.
 Use `GRAPHMATCH_BIOACTIVITY_HOME` to set a common cache for prediction and
 reproduction. A downloaded paper artifact is checked against its manifest
-checksum. The evaluation set is pinned independently and checked by the
-existing dataset loader.
+checksum. The loader checks the pinned evaluation manifest and each test file.
+
+## Frozen 1:100 benchmark
+
+The v2 evaluation bundle contains the original 1:1 tests and the expanded
+1:100 tests. Training, validation, the held-out proteins, checkpoints and
+all positive pairs are unchanged. Each 1:100 test retains every pair from
+the earlier 1:10 test and adds 90 distinct active–putative-negative pairs
+per positive pair. The ratio counts **pairs**. For example, HTR2A and
+OPRM1 reached the pair quota with 9,767 and 8,284 distinct putative
+negatives, respectively.
+
+For each active, the selector searched its 4,096 nearest neighbours in
+the original scaled nine-property space. It retained the strict Morgan
+Tanimoto cutoff of 0.40 (radius 2, 1,024 bits) against the target's
+actives and previously selected negatives and enforced negative uniqueness
+within each family. The original preference for a new scaffold and limits
+on source proteins and families were relaxed in the same order as before
+(source family, source protein, then scaffold). When an active exhausted
+its candidates, selection continued with the remaining actives. Additional
+pairs were sampled without replacement in 0.05-wide Tanimoto bins with
+seed 10, filling deficits from the nearest available bins. The archived
+pairs and scores fix this sampling for all comparisons.
+
+The performance stage reports AP and EF₂% for each test. On the 1:100
+test the positive fraction is 1/101. Since the top 2% contains more
+pairs than the total number of positives, the maximum EF₂% is
+N / ceil(0.02 N), approximately 50. A random ranking has expected EF₂%
+of 1. Target means are averaged within each family before averaging the
+five families equally.
+
+The paper manifest in `paper/v2` pins the checksum of `evaluation/v2/manifest.json`.
+Entries marked `from_v1` reuse unchanged files under `paper/v1` at the
+same Hub revision. Earlier releases remain available in their original
+directories. The attention, recurrence, descriptor and contact analyses
+retain their original input sets. Only the case-study **ranking libraries**
+change with the enlarged test. Each excludes the query and adds the
+illustrated partner if absent, subject to the similarity and ChemBERTa
+length filters. All methods use the same candidates. The exported ranks
+span ties from first to last position. The two GNN-MA columns distinguish
+query-first and reversed input order.
 
 ## What each stage reproduces
 
 | Stage | Source inputs | Outputs |
 |---|---|---|
 | `panel` | Archived target roster and the frozen architecture example | Table S1 and Figure S2 |
-| `performance` | Test pair parquet files and original per-pair FP32 scores | Figure 1, the companion full 25-target analysis, Table S3 and Figure S4. Includes target-level AP and EF₂%, family-weighted differences and confidence intervals, and the study's family-block permutation and Holm adjustment. |
+| `performance` | Test pair parquet files and archived per-pair scores | Figure 1, the companion full 25-target analysis, Table S3 and Figure S4. Includes target-level AP and EF₂%, family-weighted differences and confidence intervals, and the study's family-block permutation and Holm adjustment. |
 | `attention` | Per-correspondence attention and logit changes, plus logit changes from each matched deletion | Figure 2, Figure S5, within-target Spearman intervals, family-balanced correlation and the rank-one contrasts. |
 | `anchors` | Original selected anchor–partner correspondence IDs, atom memberships and molecules | Figure S6, cross-scaffold and all-partner overlap, connected-subgraph nulls, BH-adjusted values, and consensus summaries. |
 | `truncation` | Original pair scores for the intact and reduced ligands, including the three random controls per method | AP, ROC-AUC and EF₂% by test and target and the equally family-weighted results reported in the main text. |
@@ -123,7 +162,7 @@ python reproducibility/run.py verify performance
 ```
 
 The performance stage downloads the archived per-pair GNN-MA scores for both
-test conditions from the [pinned Hugging Face release](https://huggingface.co/gschottlender/graphmatch-bioactivity-models/tree/85536114bee94944e521378e9ffe3b6520c9bda8/paper/v1)
+test conditions from the [pinned Hugging Face release](https://huggingface.co/gschottlender/graphmatch-bioactivity-models/tree/0f428dd92b8807916843e395ce2c5f271bde16a4/paper/v2)
 as needed. It verifies pair IDs and labels against the frozen tests, recomputes
 AP and EF₂%, and exports `performance/gnn_ma_comparison.tsv` and
 `figures/supplement/Figure_S4` in PDF, PNG and SVG. The shaded bottom row of
@@ -133,7 +172,7 @@ scores alone for GNN-MA and runs on CPU.
 ### Replay the model forward passes
 
 The default metric replay uses the archived score vectors in their original
-order, preserving the original FP32 ties at EF₂% cutoffs. These scores are
+order, preserving the original ties at EF₂% cutoffs. These scores are
 validated against the test IDs and labels. For performance and truncation,
 `--source infer --device cuda` also reruns inference for GraphMatch-CA and
 historical BSI where applicable, using the original single-fold checkpoints.
@@ -142,6 +181,16 @@ GPU inference can move nearly tied scores around the enrichment cutoff.
 The `inference_audit.tsv` file records the fresh metrics and maximum score
 difference against the archived vectors. The full truncation pass is
 substantially slower than metric replay because it scores all deletion probes.
+
+The 1:100 truncation archive preserves all original reduced scores and
+adds both selection methods and three size-matched random controls per
+method for the new pairs. These scores were computed with the original
+validation thresholds and frozen GraphMatch-CA checkpoints. Small numerical
+differences between devices or batch sizes can change which atoms survive
+a near tie. A different mask can produce a much larger change in a single
+truncated prediction or its random controls. For exact table reproduction,
+use the default score replay. The optional inference path writes a separate
+sensitivity analysis and leaves the reference scores intact.
 
 ### Frozen physicochemical and SHAP inputs
 

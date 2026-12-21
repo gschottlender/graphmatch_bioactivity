@@ -70,8 +70,16 @@ def verify(artifacts, output, stages):
         reports.append("contacts")
     if "cases" in stages:
         cases = observed("cases", "case_metrics")
-        np.testing.assert_array_equal(cases.graphmatch_rank_best, [64, 13, 39])
-        np.testing.assert_array_equal(cases.n_candidates, [557, 463, 1068])
+        np.testing.assert_array_equal(cases.n_candidates, [9795, 4243, 9798])
+        for method, intervals in {
+            "graphmatch": [(138, 138), (32, 35), (357, 357)],
+            "tanimoto": [(2026, 2034), (3214, 3219), (6770, 6772)],
+            "chemberta": [(7021, 7021), (4230, 4230), (9657, 9657)],
+            "bsi": [(250, 250), (431, 431), (62, 62)],
+            "gnn_ma": [(215, 215), (1, 1), (2225, 2225)],
+            "gnn_ma_reversed": [(266, 266), (4086, 4086), (187, 187)],
+        }.items():
+            np.testing.assert_array_equal(cases[[f"{method}_rank_best", f"{method}_rank_worst"]], intervals)
         np.testing.assert_array_equal(cases.mcs_atoms, [6, 3, 3])
         np.testing.assert_allclose(
             cases[["mcs_coverage_query", "mcs_coverage_candidate"]],

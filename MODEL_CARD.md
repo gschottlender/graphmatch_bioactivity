@@ -24,7 +24,7 @@ by explicit user input.
 Use a single named fold checkpoint for benchmarking its test protein. Other
 members of the family ensemble may have trained on that protein.
 
-The same Hub repository contains checksum-verified balanced and 1:10 test
+The same Hub repository contains checksum-verified balanced and 1:100 test
 sets for each of the 25 frozen LOPO folds. These files are evaluation-only and
 must not be merged into training data when reporting LOPO performance.
 

@@ -173,11 +173,11 @@ The table shows all qualifying families in the source snapshot, ranked by the nu
 
 ```bash
 graphmatch-bioactivity datasets download --family PF00069 --protein P28482 \
-  --variant both --destination data/evaluation-v1
+  --variant both --destination models/evaluation/v2
 graphmatch-bioactivity predict --model PF00069/P28482/graphmatch-residual-rank \
-  --input data/evaluation-v1/PF00069/P28482/test_imbalanced_1to10.parquet \
+  --input models/evaluation/v2/PF00069/P28482/test_imbalanced_1to100.parquet \
   --output outputs/P28482.parquet
 graphmatch-bioactivity evaluate --predictions outputs/P28482.parquet --output outputs/P28482
 ```
 
-The 25 archived folds have balanced and 1:10 variants. Artifact downloads are separate from the source repository. See the [model card](MODEL_CARD.md) and [citation file](CITATION.cff) for provenance and usage details.
+The 25 archived folds have 1:1 and 1:100 test variants. Ratios count positive and putative negative pairs. Artifact downloads are separate from the source repository. See the [model card](MODEL_CARD.md) and [citation file](CITATION.cff) for provenance and usage details.

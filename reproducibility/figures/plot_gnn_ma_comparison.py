@@ -14,8 +14,8 @@ MODELS = [
     ("gnn_ma", "GNN-MA", "#AD522A", "s", .13),
 ]
 PANELS = [
-    ("A", "ap", "Average precision (AP)", (.05, .84), [.10, .25, .40, .55, .70], "%.2f"),
-    ("B", "ef2pct", "Enrichment factor (EF₂%)", (0, 11.05), [0, 2, 4, 6, 8, 10], "%.0f"),
+    ("A", "ap", "Average precision (AP)", (-.008, .36), np.arange(0, .36, .05), "%.2f"),
+    ("B", "ef2pct", "Enrichment factor (EF₂%)", (-.75, 30.6), np.arange(0, 31, 5), "%.0f"),
 ]
 WIDTH = 548
 PLOT_TOP = 94
@@ -68,7 +68,7 @@ def plot(panel, scores, output):
         ax.axhspan(mean_row - .52, mean_row + .50, color="#E8EFF5", linewidth=0, zorder=0)
 
     label(19, 18, "GraphMatch-CA and GNN-MA", fontsize=15, fontweight="bold")
-    label(19, 38, f"Imbalanced test (1:10) · {len(targets)} held-out targets", fontsize=9.4, color=MUTED)
+    label(19, 38, f"Imbalanced test (1:100) · {len(targets)} held-out targets", fontsize=9.4, color=MUTED)
     legend = [Line2D([0], [0], marker=marker, linestyle="none", color=color,
                      markeredgecolor="white", markeredgewidth=.5, markersize=6, label=name)
               for _, name, color, marker, _ in MODELS]

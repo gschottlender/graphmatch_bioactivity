@@ -7,10 +7,10 @@ import os
 from pathlib import Path
 import shutil
 
-from .models import DEFAULT_REPO_ID
+from .models import DEFAULT_REPO_ID, default_model_home
 
 
-DEFAULT_EVALUATION_VERSION = "v1"
+DEFAULT_EVALUATION_VERSION = "v2"
 DEFAULT_EVALUATION_PREFIX = f"evaluation/{DEFAULT_EVALUATION_VERSION}"
 
 
@@ -18,8 +18,7 @@ def default_evaluation_home():
     explicit = os.environ.get("GRAPHMATCH_BIOACTIVITY_DATA_HOME")
     if explicit:
         return Path(explicit).expanduser().resolve()
-    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
-    return cache / "graphmatch-bioactivity" / "evaluation" / DEFAULT_EVALUATION_VERSION
+    return default_model_home() / DEFAULT_EVALUATION_PREFIX
 
 
 def _sha256(path):
@@ -169,10 +168,10 @@ def resolve_evaluation_set(family, protein, variant="imbalanced", data_home=None
     if not target.is_file():
         if offline:
             raise FileNotFoundError(target)
-        _, installed = download_evaluation_sets(
-            family=family, protein=protein, variant=variant,
-            repo_id=repo_id, revision=revision, destination=manifest.parent)
-        target = installed[0]
+        source = _hub_download(repo_id, metadata["path"], revision)
+        if _sha256(source) != metadata["sha256"]:
+            raise ValueError(f"Downloaded evaluation checksum mismatch: {metadata['path']}")
+        _copy_atomic(source, target)
     if _sha256(target) != metadata["sha256"]:
         raise ValueError(f"Evaluation checksum mismatch: {target}")
     return target

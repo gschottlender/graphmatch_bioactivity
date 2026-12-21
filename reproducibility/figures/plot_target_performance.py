@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "performance"
 OUTPUT = ROOT / "figures" / "supplement" / "Target_level_performance.png"
 MODELS = {"historical_bsi": "BSI", "graphmatch_residual_rank": "GraphMatch-CA"}
-CONDITIONS = {"balanced": "Balanced (1:1)", "imbalanced": "Imbalanced (1:10)"}
+CONDITIONS = {"balanced": "Balanced (1:1)", "imbalanced": "Imbalanced (1:100)"}
 METRICS = {"pr_auc": "AP", "ef_2pct": "EF₂%"}
 TARGET_LABELS = {
     "P28482": "ERK2", "Q16539": "p38α", "P28223": "HTR2A", "P21554": "CNR1",

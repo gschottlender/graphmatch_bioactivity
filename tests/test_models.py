@@ -95,7 +95,7 @@ def test_checkout_download_is_reused_from_subdirectories(tmp_path, monkeypatch):
 
 def test_list_and_resolve_installed_evaluation_data(tmp_path):
     import hashlib
-    data = tmp_path / "PF00069" / "P28482" / "test_imbalanced_1to10.parquet"
+    data = tmp_path / "PF00069" / "P28482" / "test_imbalanced_1to100.parquet"
     data.parent.mkdir(parents=True)
     data.write_bytes(b"frozen-evaluation")
     digest = hashlib.sha256(data.read_bytes()).hexdigest()
@@ -103,8 +103,8 @@ def test_list_and_resolve_installed_evaluation_data(tmp_path):
         "id": "PF00069/P28482", "family": "PF00069", "protein": "P28482",
         "compatible_models": ["PF00069/P28482/graphmatch-residual-rank"],
         "files": {"imbalanced": {
-            "path": "evaluation/v1/PF00069/P28482/test_imbalanced_1to10.parquet",
-            "sha256": digest, "rows": 11, "positives": 1, "negatives": 10,
+            "path": "evaluation/v2/PF00069/P28482/test_imbalanced_1to100.parquet",
+            "sha256": digest, "rows": 101, "positives": 1, "negatives": 100,
         }},
     }]}
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
@@ -121,7 +121,7 @@ def test_evaluation_checksum_is_enforced(tmp_path):
     manifest = {"datasets": [{
         "id": "PF00069/P28482", "family": "PF00069", "protein": "P28482",
         "files": {"balanced": {
-            "path": "evaluation/v1/PF00069/P28482/test_balanced.parquet",
+            "path": "evaluation/v2/PF00069/P28482/test_balanced.parquet",
             "sha256": "0" * 64,
         }},
     }]}
@@ -135,9 +135,34 @@ def test_rejects_evaluation_manifest_path_traversal(tmp_path):
     manifest = {"datasets": [{
         "id": "PF00069/P28482", "family": "PF00069", "protein": "P28482",
         "files": {"balanced": {
-            "path": "evaluation/v1/../../outside.parquet", "sha256": "0" * 64,
+            "path": "evaluation/v2/../../outside.parquet", "sha256": "0" * 64,
         }},
     }]}
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match="Unsafe evaluation path"):
         list_evaluation_sets(tmp_path, offline=True)
+
+
+def test_v2_evaluation_uses_common_cache_and_preserves_v1(tmp_path, monkeypatch):
+    import hashlib
+    from graphmatch_bioactivity import evaluation_data as data
+
+    monkeypatch.setenv("GRAPHMATCH_BIOACTIVITY_HOME", str(tmp_path))
+    monkeypatch.delenv("GRAPHMATCH_BIOACTIVITY_DATA_HOME", raising=False)
+    legacy = tmp_path / "evaluation/v1/manifest.json"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("previous release")
+    src = tmp_path / "download"
+    src.write_bytes(b"1:100")
+    remote = "evaluation/v2/PF00069/P28482/test_imbalanced_1to100.parquet"
+    manifest = tmp_path / "remote.json"
+    manifest.write_text(json.dumps({"datasets": [{
+        "family": "PF00069", "protein": "P28482", "files": {"imbalanced": {
+            "path": remote, "sha256": hashlib.sha256(src.read_bytes()).hexdigest(),
+        }},
+    }]}))
+    files = {"evaluation/v2/manifest.json": manifest, remote: src}
+    monkeypatch.setattr(data, "_hub_download", lambda repo, name, rev: files[name])
+    assert resolve_evaluation_set("PF00069", "P28482") == tmp_path / remote
+    assert legacy.read_text() == "previous release"
+    assert resolve_evaluation_set("PF00069", "P28482", offline=True).read_bytes() == b"1:100"

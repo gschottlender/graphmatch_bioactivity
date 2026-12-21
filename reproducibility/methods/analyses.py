@@ -175,22 +175,23 @@ def cases(artifacts, output):
         row.update(fragment_mcs(pair, fragment["atoms"]))
         row["n_candidates"] = archive["n_candidates"]
         library_name = f"cases/{name}/reference_library_metrics.tsv"
-        has_library = library_name in artifacts.manifest()["files"]
-        if has_library:
-            library = pd.read_csv(artifacts.file(library_name), sep="\t", float_precision="round_trip")
-            best = library.graphmatch.rank(method="min", ascending=False).eq(archive["graphmatch_rank_best"])
-            partner = library.loc[best & library.tanimoto.rank(method="min", ascending=False).eq(archive["tanimoto_rank_best"])
-                                  & library.chemberta.rank(method="min", ascending=False).eq(archive["chemberta_rank_best"])]
-            if len(partner) != 1 or len(library) != row["n_candidates"]:
-                raise ValueError(f"Could not identify the fixed candidate in {name}")
-            for method in ("graphmatch", "tanimoto", "chemberta"):
-                for bound in ("min", "max"):
-                    label = "best" if bound == "min" else "worst"
-                    row[f"{method}_rank_{label}"] = int(library[method].rank(method=bound, ascending=False).loc[partner.index[0]])
-        else:
-            row.update({key: value for key, value in archive.items()
-                        if key.startswith(("graphmatch_rank_", "tanimoto_rank_", "chemberta_rank_"))})
-        row["rank_source"] = "candidate scores" if has_library else "archived ranks"
+        library = pd.read_csv(artifacts.file(library_name), sep="\t", float_precision="round_trip")
+        partner = library.loc[library.illustrated_candidate]
+        if (len(partner) != 1 or partner.smiles.item() != pair["candidate_smiles"]
+                or not library.smiles.is_unique or len(library) != row["n_candidates"]):
+            raise ValueError(f"Invalid candidate library for {name}")
+        for method in ("graphmatch", "tanimoto", "chemberta", "bsi", "gnn_ma", "gnn_ma_reversed"):
+            values = library[method]
+            score = partner[method].item()
+            if not np.isfinite(values).all() or not np.isclose(score, archive[method], atol=1e-7, rtol=0):
+                raise ValueError(f"Invalid {method} scores in {name}")
+            row[method] = score
+            for bound, rank in (("best", 1 + (values > score).sum()), ("worst", (values >= score).sum())):
+                key = f"{method}_rank_{bound}"
+                if rank != archive[key]:
+                    raise ValueError(f"Unexpected {key} in {name}")
+                row[key] = int(rank)
+        row["rank_source"] = archive["ranking_universe"]
         contacts = pd.read_csv(artifacts.file(f"cases/{name}/verified_contacts.tsv"), sep="\t")
         keys = ["kind", "residue"]
         shared = contacts.groupby(keys).side.nunique().loc[lambda values: values == 2].reset_index()[keys]

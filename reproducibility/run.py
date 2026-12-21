@@ -105,7 +105,7 @@ def main():
     parser.add_argument("--device", default="auto")
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--source", choices=("scores", "infer"), default="scores",
-                        help="Use archived FP32 scores or also replay checkpoint inference")
+                        help="Use archived scores or also replay checkpoint inference")
     parser.add_argument("--shap-inputs", type=Path)
     parser.add_argument("--shap-figure-from-report", action="store_true",
                         help="Render Figure 3 from the reported values, without reanalysing SHAP")
@@ -166,7 +166,7 @@ def main():
     write_json(output / "run.json", {
         "stages": status, "source": args.source, "device": args.device,
         "artifact_manifest_revision": args.revision if manifest else None,
-        "evaluation_revision": manifest["evaluation_revision"] if manifest else None,
+        "evaluation_revision": args.revision if manifest else None,
         "shap_artifact_revision": (SHAP_REVISION if "shap" in stages
                                    and not (args.shap_inputs or args.shap_figure_from_report) else None),
         "parameters": {"bootstrap_seed": performance.SEED, "batch_size": args.batch_size,

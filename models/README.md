@@ -8,3 +8,7 @@ through the model resolver.
 Use `graphmatch-bioactivity models download` to install the bundle ahead of
 time, or use `--offline` to require the local copy. Git tracks this README
 and the ignore rules. Downloaded artifacts stay on your machine.
+
+The dataset commands and paper workflow share `evaluation/v2/` for the
+1:1 and 1:100 tests. The paper workflow also uses `paper/v2/`, unchanged
+inputs in `paper/v1/` and the separate `shap_analysis/v1/` archive.

@@ -20,7 +20,7 @@ MUTED = '#536472'
 GRID = '#E2E9ED'
 COLORS = {'balanced': '#205D91', 'imbalanced': '#9B4926'}
 SHADES = {'balanced': '#F1F6FA', 'imbalanced': '#FBF4EF'}
-TESTS = [('balanced', 'Balanced (1:1)'), ('imbalanced', 'Imbalanced (1:10)')]
+TESTS = [('balanced', 'Balanced (1:1)'), ('imbalanced', 'Imbalanced (1:100)')]
 METRICS = [('ef_2pct', 'EF₂%'), ('pr_auc', 'Average precision')]
 SCOPES = [('25_all', 'All 25 targets'), ('24_noncollapsed', '24 without collapse')]
 FAMILIES = [
@@ -88,7 +88,7 @@ def draw_global(stats, output):
         numbers = fig.add_axes([left + .205, .245, .16, .52])
         numbers.set_ylim(*y_limits)
         numbers.set_axis_off()
-        x_limits, ticks, decimals = ((-.22, 1.65), [0, .5, 1, 1.5], 2) if idx == 0 else (
+        x_limits, ticks, decimals = ((-.55, 6.3), [0, 2, 4, 6], 2) if idx == 0 else (
             (-.025, .142), [0, .04, .08, .12], 3)
         configure_axis(plot, x_limits)
         plot.set_ylim(*y_limits)

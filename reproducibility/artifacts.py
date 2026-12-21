@@ -7,13 +7,15 @@ from pathlib import Path
 
 from huggingface_hub import hf_hub_download
 
-from graphmatch_bioactivity.evaluation_data import _copy_atomic, resolve_evaluation_set
+from graphmatch_bioactivity.evaluation_data import (
+    DEFAULT_EVALUATION_PREFIX, _copy_atomic, resolve_evaluation_set,
+)
 from graphmatch_bioactivity.models import DEFAULT_REPO_ID, default_model_home
 
 BASE_REVISION = "8af974b0a89be19f400fcb50ffc9fe6545b4971e"
-PAPER_REVISION = "85536114bee94944e521378e9ffe3b6520c9bda8"
-PAPER_MANIFEST_SHA256 = "1ea0008ef955fe1f04d9fd3a26ceb23782d01d401fdbcae8ab6ca8aba9b32fe0"
-PREFIX = "paper/v1"
+PAPER_REVISION = "0f428dd92b8807916843e395ce2c5f271bde16a4"
+PAPER_MANIFEST_SHA256 = "3c505eb6f58f20e21ef0b51e471b4875fa69eda370efb54aa937f79cfbab18f7"
+PREFIX = "paper/v2"
 SHAP_PREFIX = "shap_analysis/v1"
 SHAP_REVISION = "184ea6afe0c2ffa8cadf226ff25e7a02183734c4"
 SHAP_MANIFEST_SHA256 = "7fe5643f0db9a6e31bb954a39afeea4338e7e0eba26247e7cd7897070d40d346"
@@ -71,7 +73,7 @@ class Artifacts:
                 raise ValueError("Checksum mismatch for the paper manifest")
             _copy_atomic(source, path)
         data = json.loads(path.read_text())
-        if data["schema"] != 1 or data["version"] != "paper-v1":
+        if data["schema"] != 1 or data["version"] != "paper-v2":
             raise ValueError(f"Unsupported paper manifest at {path}")
         return data
 
@@ -79,7 +81,9 @@ class Artifacts:
         return self._manifest
 
     def file(self, name):
-        return self._verified_file(PREFIX, self.revision, self._manifest, name)
+        entry = self._manifest["files"].get(name, {})
+        prefix = "paper/v1" if entry.get("from_v1") else PREFIX
+        return self._verified_file(prefix, self.revision, self._manifest, name)
 
     @cached_property
     def _shap_manifest(self):
@@ -120,7 +124,10 @@ class Artifacts:
         return target
 
     def evaluation(self, family, target, condition):
+        # The paper manifest pins the exact evaluation manifest, even offline.
+        manifest = {"files": {"manifest.json": {"sha256": self._manifest["evaluation_manifest_sha256"]}}}
+        path = self._verified_file(DEFAULT_EVALUATION_PREFIX, self.revision, manifest, "manifest.json")
         return resolve_evaluation_set(
-            family, target, condition, self.home / "evaluation" / "v1",
-            repo_id=DEFAULT_REPO_ID, revision=BASE_REVISION, offline=self.offline,
+            family, target, condition, path.parent,
+            repo_id=DEFAULT_REPO_ID, revision=self.revision, offline=self.offline,
         )

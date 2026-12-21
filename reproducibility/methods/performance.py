@@ -44,6 +44,9 @@ def frozen_frame(artifacts, family, target, condition):
     pairs = pd.read_parquet(artifacts.evaluation(family, target, condition))
     if not pairs.uniprot_id.eq(target).all():
         raise ValueError(f"Test target mismatch for {family}/{target}")
+    ratio = {"balanced": 1, "imbalanced": 100}[condition]
+    if pairs.empty or not pairs.label.isin([0, 1]).all() or len(pairs) != (ratio + 1) * pairs.label.sum():
+        raise ValueError(f"Expected 1:{ratio} pairs for {family}/{target}")
     return pairs
 
 
