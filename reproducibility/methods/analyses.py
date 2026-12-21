@@ -164,13 +164,26 @@ def fragment_mcs(pair, atom_indices):
     }
 
 
+CASE_FIGURE_METHODS = ("tanimoto", "chemberta", "graphmatch")
+
+
+def retrieval_ranks(values, score):
+    """One-based best and worst ranks, and percentage through the last tie."""
+    best = 1 + int((values > score).sum())
+    worst = int((values >= score).sum())
+    if best > worst:
+        raise ValueError("The illustrated score must occur in the candidate library")
+    return best, worst, 100.0 * worst / len(values)
+
+
 def cases(artifacts, output):
     rows = []
-    for name in ("ESR1", "thrombin", "RORgamma"):
+    for name, target in (("ESR1", "ESR1"), ("thrombin", "Thrombin"), ("RORgamma", "RORγ")):
         case = json.loads(artifacts.file(f"cases/{name}/example.json").read_text())
         pair, fragment = case["pair"], case["selected"]
-        archive = case.get("reference_ranking", pair)
-        row = {key: pair[key] for key in ("target", "query_pdb", "candidate_pdb", "tanimoto", "chemberta", "graphmatch")}
+        archive = case["reference_ranking"]
+        row = {"target": target, **{key: pair[key] for key in (
+            "query_pdb", "candidate_pdb", "tanimoto", "chemberta", "graphmatch")}}
         row.update({key: fragment[key] for key in ("delta_query", "delta_candidate", "attention")})
         row.update(fragment_mcs(pair, fragment["atoms"]))
         row["n_candidates"] = archive["n_candidates"]
@@ -186,7 +199,10 @@ def cases(artifacts, output):
             if not np.isfinite(values).all() or not np.isclose(score, archive[method], atol=1e-7, rtol=0):
                 raise ValueError(f"Invalid {method} scores in {name}")
             row[method] = score
-            for bound, rank in (("best", 1 + (values > score).sum()), ("worst", (values >= score).sum())):
+            best, worst, top_pct = retrieval_ranks(values, score)
+            if method in CASE_FIGURE_METHODS:
+                row[f"{method}_top_pct"] = top_pct
+            for bound, rank in (("best", best), ("worst", worst)):
                 key = f"{method}_rank_{bound}"
                 if rank != archive[key]:
                     raise ValueError(f"Unexpected {key} in {name}")
@@ -197,4 +213,8 @@ def cases(artifacts, output):
         shared = contacts.groupby(keys).side.nunique().loc[lambda values: values == 2].reset_index()[keys]
         table(output / f"{name}_shared_contacts.tsv", contacts.merge(shared, on=keys))
         rows.append(row)
-    table(output / "case_metrics.tsv", pd.DataFrame(rows))
+    metrics = pd.DataFrame(rows)
+    table(output / "case_metrics.tsv", metrics)
+    shown = ["target", "query_pdb", "candidate_pdb", "n_candidates",
+             *(f"{m}_top_pct" for m in CASE_FIGURE_METHODS)]
+    table(output / "case_top_percent.tsv", metrics[shown])

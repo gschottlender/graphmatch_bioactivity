@@ -46,3 +46,16 @@ def test_paper_overlay_and_test_ratio(tmp_path, monkeypatch):
     manifest.write_text("{}")
     with pytest.raises(FileNotFoundError, match="checksum mismatch"):
         artifacts.evaluation("PF00069", "P28482", "imbalanced")
+
+
+def test_case_top_percentage_counts_entire_tie(monkeypatch):
+    pytest.importorskip("matplotlib")
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "reproducibility"))
+    from methods.analyses import retrieval_ranks
+
+    scores = pd.Series([0.6, 0.9, 0.1, 0.6, 0.5])
+    assert retrieval_ranks(scores, 0.9) == (1, 1, 20.0)
+    assert retrieval_ranks(scores, 0.6) == (2, 3, 60.0)
+    assert retrieval_ranks(scores, 0.1) == (5, 5, 100.0)
+    with pytest.raises(ValueError, match="illustrated score"):
+        retrieval_ranks(scores, 0.7)

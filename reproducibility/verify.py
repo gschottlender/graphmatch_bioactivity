@@ -80,6 +80,14 @@ def verify(artifacts, output, stages):
             "gnn_ma_reversed": [(266, 266), (4086, 4086), (187, 187)],
         }.items():
             np.testing.assert_array_equal(cases[[f"{method}_rank_best", f"{method}_rank_worst"]], intervals)
+        displayed = observed("cases", "case_top_percent")
+        keys = ["target", "query_pdb", "candidate_pdb"]
+        percentages = ["tanimoto_top_pct", "chemberta_top_pct", "graphmatch_top_pct"]
+        compare(displayed, cases, keys, ["n_candidates", *percentages])
+        np.testing.assert_array_equal(
+            cases[percentages].round(2),
+            [[20.77, 71.68, 1.41], [75.87, 99.69, 0.82], [69.12, 98.56, 3.64]],
+        )
         np.testing.assert_array_equal(cases.mcs_atoms, [6, 3, 3])
         np.testing.assert_allclose(
             cases[["mcs_coverage_query", "mcs_coverage_candidate"]],

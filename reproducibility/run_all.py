@@ -34,6 +34,7 @@ REQUIRED_OUTPUTS = (
     "contacts/attention/ratio_by_target.tsv",
     "contacts/occlusion/ratio_by_target.tsv",
     "cases/case_metrics.tsv",
+    "cases/case_top_percent.tsv",
     "run.json",
     "verification.tsv",
 )
@@ -89,12 +90,8 @@ def summarize(output):
     for ranking in ("mean_rank", "attention", "occlusion"):
         show(f"Structural contacts, HRF/LRF ({ranking})",
              load(f"contacts/{ranking}/ratio_by_target.tsv"))
-    show("Double-crystal case study ranks",
-         load("cases/case_metrics.tsv")[["target", "n_candidates", "graphmatch_rank_best",
-                                        "graphmatch_rank_worst", "tanimoto_rank_best",
-                                        "tanimoto_rank_worst", "chemberta_rank_best",
-                                        "chemberta_rank_worst", "bsi_rank_best", "gnn_ma_rank_best",
-                                        "gnn_ma_reversed_rank_best"]])
+    show("Double-crystal case studies, Top % (lower is better, ties use the last position)",
+         load("cases/case_top_percent.tsv").round(2))
 
 
 def main():
