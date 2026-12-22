@@ -12,3 +12,8 @@ and the ignore rules. Downloaded artifacts stay on your machine.
 The dataset commands and paper workflow share `evaluation/v2/` for the
 1:1 and 1:100 tests. The paper workflow also uses `paper/v2/`, unchanged
 inputs in `paper/v1/` and the separate `shap_analysis/v1/` archive.
+
+Optional percentile scoring caches a checksum manifest and the selected
+negative score distribution under `percentiles/v1/`. Run a prediction with
+`--scoring percentile` once online for each model or ensemble you plan to
+use offline. The standard weight download does not fetch those files.

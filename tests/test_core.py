@@ -101,8 +101,24 @@ def test_train_predict_evaluate_and_explain(tmp_path):
     assert (output / "checkpoint.pt").is_file()
     predictions, _, threshold = predict_pairs(test, output / "checkpoint.pt", device="cpu")
     assert len(predictions) == len(test) and threshold is not None
+    with pytest.warns(UserWarning, match="Only 2 negative"):
+        ranked, _, cutoff = predict_pairs(test, output, device="cpu", scoring="percentile")
+    validation_scores = pd.read_parquet(output / "validation_predictions.parquet")
+    negatives = validation_scores.loc[validation_scores.label.eq(0), "score"].to_numpy()
+    with np.load(output / "negative_reference.npz") as ref:
+        np.testing.assert_array_equal(ref["scores"], np.sort(negatives))
+    np.testing.assert_array_equal(ranked.raw_score, predictions.score)
+    np.testing.assert_array_equal(ranked.prediction, predictions.prediction)
+    assert cutoff == threshold
+    from graphmatch_bioactivity.cli import main
+    ranked.to_parquet(tmp_path / "ranked.parquet")
+    evaluation = tmp_path / "evaluation"
+    assert main(["evaluate", "--predictions", str(tmp_path / "ranked.parquet"),
+                 "--output", str(evaluation)]) == 0
     measured = binary_metrics(predictions.label, predictions.score, threshold)
-    assert {"pr_auc", "ef_2pct", "mcc"}.issubset(measured)
+    evaluated = json.loads((evaluation / "metrics.json").read_text())
+    for key in ("pr_auc", "ef_2pct", "mcc", "brier"):
+        assert evaluated[key] == measured[key]
     explanation = tmp_path / "explanation"
     pair_out, atoms, fragments, invalid = explain_pairs(
         test.head(1), output / "checkpoint.pt", explanation,

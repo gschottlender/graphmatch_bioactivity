@@ -92,6 +92,99 @@ The first command that uses a registered model ID automatically downloads the pr
 
 To download ahead of time, run `graphmatch-bioactivity models download`. Then `graphmatch-bioactivity models list` shows the available models. Use `--offline` to require the installed copy, install a local archive with `models install --archive FILE`, or pass a local checkpoint to `--model`. Set `--model-home` or the `GRAPHMATCH_BIOACTIVITY_HOME` environment variable to select a different registry. Outside a checkout, a regular installation defaults to the user cache. To score an existing table of pairs, use `predict` instead of `predict-smi`.
 
+### Optional percentile scores
+
+The default for both `predict-smi` and `predict` is `--scoring raw` (0–1).
+For a score relative to putative negative pairs, add `--scoring percentile`.
+
+```bash
+graphmatch-bioactivity predict-smi \
+  --model PF00001/ensemble/graphmatch-residual-rank \
+  --input examples/compounds.smi --scoring percentile \
+  --output outputs/percentiles.tsv
+```
+
+The `score` column now gives the percentage of negative reference pairs with a
+**strictly lower** raw score. The reference stays fixed when you change the
+input library. A percentile of 99 means that 1% of controls scored at least
+as high. It does not estimate the probability of binding.
+
+Example output for the command above (CPU, rounded), ordered by decreasing score:
+
+| Pair | `raw_score` | `score` (percentile) | `reference_top_pct` |
+|---|---:|---:|---:|
+| Quinoline / indole | 0.777119 | 96.584 | 3.416 |
+| Acetanilide / indole | 0.688482 | 93.319 | 6.681 |
+| Acetanilide / quinoline | 0.675946 | 92.777 | 7.223 |
+| Phenol / quinoline | 0.521363 | 83.844 | 16.156 |
+| Phenol / indole | 0.512498 | 83.219 | 16.781 |
+| Phenol / acetanilide | 0.462274 | 79.457 | 20.543 |
+
+In this mode, `reference_percentile` duplicates `score`, `reference_n` reports
+the number of controls, and `reference_top_pct` includes all ties. Zero in
+the last percentage means no observed control matched or exceeded the score.
+The transformation preserves order but can introduce ties and cannot resolve
+scores already rounded to 1. Sort by `raw_score` as a secondary key.
+Member scores, `score_std`, stored thresholds, `--threshold`, and binary
+predictions stay on the original scale. The `evaluate` command uses
+`raw_score` for all metrics when given percentile output. Fragment analysis
+continues to use the original model.
+
+**Where the reference comes from**
+
+- **Pretrained family ensembles** use 100,000 pairs per family with Morgan
+  Tanimoto below 0.40. Each pair combines a binder with a putative negative
+  for the same target. Ligands from the training and validation pools of all
+  family folds were excluded. Each member scores the same controls. We average
+  the raw scores for each pair before computing its rank.
+- **Individual pretrained folds** use the negative pairs from that fold's 1:100
+  LOPO test. Use these percentiles for descriptive comparisons only. Keep the
+  raw scores for benchmarking and avoid tuning cutoffs on the held-out test.
+- **New training runs** with validation automatically save `negative_reference.npz`
+  beside the selected checkpoint using its negative validation predictions.
+  Keep both files together. Older compatible runs can use their verified
+  validation predictions. Local multi-seed ensembles average scores only for
+  validation negatives shared across members by pair ID and both SMILES.
+  Fewer than 1,000 controls triggers a warning about limited resolution.
+
+For a registered ID, the first percentile prediction downloads the matching
+[reference](https://huggingface.co/gschottlender/graphmatch-bioactivity-models/tree/main/percentiles/v1)
+and checksum manifest into `models/percentiles/v1/`. Run that command once
+online before using `--offline`. Raw scoring does not download references.
+The adjacent `.run.json` records the reference source and checkpoint hashes.
+
+**Custom controls.** For a checkpoint without validation or a different
+screening population, provide an independent control table with `pair_id`,
+`smiles_1` and `smiles_2`. If a binary `label` column is present, only rows
+with `label=0` are used. Otherwise every row is treated as a negative.
+Use controls representative of the intended application.
+
+```bash
+graphmatch-bioactivity build-reference --model runs/my_model \
+  --input controls.tsv --output runs/controls.npz
+graphmatch-bioactivity predict --model runs/my_model \
+  --input pairs.tsv --scoring percentile --reference runs/controls.npz \
+  --output outputs/ranked.tsv
+```
+
+The reference must match the exact checkpoint or ordered ensemble. If no
+suitable reference is available, percentile prediction stops with an error.
+
+In Python, resolve the reference once for a registered model and reuse it
+for subsequent batches. Here `pairs` is a DataFrame with the input pair columns.
+
+```python
+from graphmatch_bioactivity import predict_pairs, resolve_reference
+from graphmatch_bioactivity.models import load_model_reference
+
+model_id = "PF00001/ensemble/graphmatch-residual-rank"
+models, _ = load_model_reference(model_id)
+reference = resolve_reference(models, identifier=model_id)
+predictions, invalid, threshold = predict_pairs(
+    pairs, models, scoring="percentile", reference=reference
+)
+```
+
 ## Extract fragments
 
 ```bash

@@ -22,6 +22,7 @@ from .io import file_sha256, normalize_pairs, write_json, write_table
 from .losses import build_loss
 from .metrics import choose_mcc_threshold, evaluate_frame
 from . import __version__
+from .percentiles import make_reference, VALIDATION_REFERENCE
 
 
 def _frame_digest(frame):
@@ -186,6 +187,11 @@ def train_model(train: pd.DataFrame, validation: pd.DataFrame, output_dir,
     write_json(metrics, output / "metrics.json")
     artifact_names = ["checkpoint.pt", "metrics.json", "history.tsv",
                       "validation_predictions.parquet", "validation_metrics_by_protein.tsv"]
+    negatives = validation_predictions.loc[validation_predictions.label.eq(0), "score"]
+    if not negatives.empty:
+        reference = make_reference(negatives, [file_sha256(checkpoint_path)], "validation")
+        reference.save(output / VALIDATION_REFERENCE)
+        artifact_names.append(VALIDATION_REFERENCE)
     if test is not None:
         artifact_names += ["test_predictions.parquet", "test_metrics_by_protein.tsv"]
     write_json({"status": "complete", "signature": run_signature,

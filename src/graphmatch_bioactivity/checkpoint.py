@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 import torch
 
 from .config import ModelConfig, model_config_for_preset, normalize_preset
 from .model import GraphMatchDMPNN
+from .io import file_sha256
 
 
 SCHEMA_VERSION = 1
@@ -21,6 +23,10 @@ class LoadedModel:
     seed: int
     threshold: float | None
     metadata: dict
+
+    @cached_property
+    def checkpoint_sha256(self):
+        return file_sha256(self.checkpoint_path)
 
 
 def resolve_device(value):

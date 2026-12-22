@@ -54,7 +54,17 @@ def binary_metrics(labels, scores, threshold):
     }
 
 
+def raw_score_frame(frame):
+    """Ensure Brier scores and thresholds use sigmoid scores even after percentile export."""
+    if "reference_percentile" not in frame:
+        return frame
+    if "raw_score" not in frame:
+        raise ValueError("Percentile predictions must include raw_score for evaluation")
+    return frame.assign(score=frame.raw_score)
+
+
 def evaluate_frame(frame, threshold):
+    frame = raw_score_frame(frame)
     overall = binary_metrics(frame.label, frame.score, threshold)
     rows = []
     if "protein_id" in frame:

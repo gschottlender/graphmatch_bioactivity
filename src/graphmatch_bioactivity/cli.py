@@ -14,10 +14,11 @@ from .evaluation_data import (download_evaluation_sets,
 from .fragment_ranking import explain_ranked_neighborhoods
 from .inference import predict_pairs
 from .interpretation import explain_pairs
-from .io import input_record, normalize_pairs, read_table, write_json, write_table
+from .percentiles import make_reference, resolve_reference
+from .io import file_sha256, input_record, normalize_pairs, read_table, write_json, write_table
 from .ligq.family import list_families, prepare_family_training
 from .smi import predict_smi, prepare_smi_training
-from .metrics import choose_mcc_threshold, evaluate_frame
+from .metrics import choose_mcc_threshold, evaluate_frame, raw_score_frame
 from .models import (DEFAULT_ARCHIVE, DEFAULT_REPO_ID, download_bundle,
                      install_bundle, list_models, load_model_reference)
 from .training import train_model
@@ -58,7 +59,10 @@ def _prediction_arguments(predict):
     predict.add_argument("--output", required=True, type=Path)
     predict.add_argument("--batch-size", type=int, default=128)
     predict.add_argument("--num-workers", type=int, default=0)
-    predict.add_argument("--threshold", type=float)
+    predict.add_argument("--threshold", type=float, help="Decision threshold on the original 0–1 scale")
+    predict.add_argument("--scoring", choices=["raw", "percentile"], default="raw",
+                         help="Report raw scores (default) or percentiles against negative controls (0–100)")
+    predict.add_argument("--reference", type=Path, help="Override the default percentile reference (.npz)")
     predict.add_argument("--amp", action="store_true")
     predict.add_argument("--skip-invalid", action="store_true")
 
@@ -104,6 +108,12 @@ def build_parser():
     _ligq_arguments(family_list)
     family_list.add_argument("--all", action="store_true", help="Include families below the coverage guideline")
     family_list.add_argument("--output", type=Path)
+
+    reference = commands.add_parser("build-reference", help="Score a custom set of negative pairs once")
+    _add_model_reference(reference)
+    reference.add_argument("--input", required=True, type=Path)
+    reference.add_argument("--output", required=True, type=Path)
+    reference.add_argument("--batch-size", type=int, default=128)
 
     predict = commands.add_parser("predict", help="Score new molecular pairs")
     _prediction_arguments(predict)
@@ -216,11 +226,34 @@ def _run(argv=None):
             write_table(table, args.output)
         print(table.to_string(index=False))
         return 0
+    if args.command == "build-reference":
+        frame = read_table(args.input)
+        if "label" in frame:
+            labels = pd.to_numeric(frame.pop("label"), errors="raise")
+            if not labels.isin([0, 1]).all():
+                raise ValueError("Reference labels must be 0 or 1")
+            frame = frame.loc[labels.eq(0)]
+        if frame.empty:
+            raise ValueError("No negative reference pairs")
+        loaded, _ = _model(args)
+        controls, _, _ = predict_pairs(frame, loaded, device=args.device, batch_size=args.batch_size)
+        reference = make_reference(controls.score, [m.checkpoint_sha256 for m in loaded],
+                                   "custom", input_sha256=file_sha256(args.input))
+        reference.save(args.output)
+        print(f"[OK] reference={args.output} negatives={len(controls)}")
+        return 0
     if args.command in {"predict", "predict-smi"}:
+        if args.reference and args.scoring != "percentile":
+            raise ValueError("--reference requires --scoring percentile")
         loaded, ensemble = _model(args)
+        reference = None
+        if args.scoring == "percentile":
+            reference = resolve_reference(loaded, args.reference, identifier=args.model,
+                                          model_home=args.model_home, offline=args.offline)
         options = dict(device=args.device, batch_size=args.batch_size,
                        num_workers=args.num_workers, amp=args.amp,
-                       threshold=args.threshold, skip_invalid=args.skip_invalid)
+                       threshold=args.threshold, skip_invalid=args.skip_invalid,
+                       scoring=args.scoring, reference=reference)
         if args.command == "predict-smi":
             count = predict_smi(args.input, args.output, loaded, max_tanimoto=args.max_tanimoto, **options)
             print(f"[OK] predictions={count}")
@@ -233,6 +266,12 @@ def _run(argv=None):
         metadata = dict(ensemble or {"model": args.model, "checkpoints": [
             input_record(item.checkpoint_path) for item in loaded]})
         metadata["input"] = input_record(args.input)
+        metadata["scoring"] = args.scoring
+        if reference is not None:
+            metadata["reference"] = reference.metadata
+            metadata["threshold_scale"] = "raw"
+            if args.reference:
+                metadata["reference_file"] = input_record(args.reference)
         metadata["max_tanimoto"] = getattr(args, "max_tanimoto", None)
         write_json(metadata, args.output.with_name(args.output.name + ".run.json"))
         return 0
@@ -240,10 +279,12 @@ def _run(argv=None):
         predictions = normalize_pairs(read_table(args.predictions), labeled=True)
         if "score" not in predictions:
             raise ValueError("Predictions table lacks score")
+        if "reference_percentile" in predictions:
+            print("[INFO] Evaluating raw_score on the original 0–1 scale")
         threshold = args.threshold
         if threshold is None and args.validation_predictions:
             validation = normalize_pairs(read_table(args.validation_predictions), labeled=True)
-            threshold, _ = choose_mcc_threshold(validation.label, validation.score)
+            threshold, _ = choose_mcc_threshold(validation.label, raw_score_frame(validation).score)
         if threshold is None and "decision_threshold" in predictions and predictions.decision_threshold.nunique() == 1:
             threshold = float(predictions.decision_threshold.iloc[0])
         if threshold is None:
