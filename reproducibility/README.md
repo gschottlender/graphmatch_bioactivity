@@ -99,7 +99,7 @@ query-first and reversed input order.
 | `truncation` | Original pair scores for the intact and reduced ligands, including the three random controls per method | AP, ROC-AUC and EF₂% by test and target and the equally family-weighted results reported in the main text. |
 | `shap` | Frozen held-out AUROC and feature-level SHAP attributions | Family AUROC, grouped SHAP effects, the revised Figure 3 and Table S7. See the artifact requirements below. |
 | `contacts` | Per-ligand fragment rank summaries, frozen Arpeggio annotations and atom mappings | Figure 4 and Figures S8–S9. Recreates quartile labels, matched fragments, contact counts, HRF/LRF ratios and scaffold-block statistics for the three rankings. |
-| `cases` | Fixed candidate score vectors, selected fragment atoms and verified crystallographic contacts | Numerical inputs to Figure 5 and Figures S10–S11. Reconstructs Top %, rank intervals and common substructures and exports the shared contacts and original fragment occlusion values. |
+| `cases` | Fixed candidate scores, 1:100 test scores, selected fragment atoms and verified crystallographic contacts | Numerical inputs to Figure 5 and Figures S10–S11. Reconstructs Top %, rank intervals and common substructures and exports the shared contacts and original fragment occlusion values. |
 
 Figure 1 follows the four-panel caption in the final manuscript and displays
 24 noncollapsed runs. `Figure_1_all_25` and the global summary report the full
@@ -160,9 +160,15 @@ candidates scoring at least as high as the illustrated ligand. Lower values
 indicate earlier retrieval. This includes the ligand itself and uses the
 last position of a tie. For example, a tie at ranks 32–35 among 4,243
 candidates gives 100 × 35 / 4,243 = 0.82% after rounding. The tables
-preserve full precision. The figures display two decimal places.
-`cases/case_metrics.tsv` retains the absolute rank intervals and scores
-for all methods alongside the three displayed percentages.
+preserve full precision. The figures display Top % to two decimal places.
+
+The GraphMatch-CA **pair score** in panel B uses a different reference.
+`graphmatch_pair_score` in both tables is the fraction of putative negative
+pairs in the target's entire 1:100 test with a strictly lower raw score.
+This matches `--scoring percentile` for the corresponding individual fold.
+The figures show 0.9928 for ESR1, 0.9999 for thrombin and 0.9594 for RORγ.
+`cases/case_metrics.tsv` retains the original `graphmatch` score and the
+absolute rank intervals for all methods.
 
 For the crystallographic case studies, RDKit computes the maximum common
 substructure of the two highlighted fragments by matching element,

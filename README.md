@@ -104,25 +104,28 @@ graphmatch-bioactivity predict-smi \
   --output outputs/percentiles.tsv
 ```
 
-The `score` column now gives the percentage of negative reference pairs with a
-**strictly lower** raw score. The reference stays fixed when you change the
-input library. A percentile of 99 means that 1% of controls scored at least
-as high. It does not estimate the probability of binding.
+With `--scoring percentile`, `score` is the **fraction of negative reference
+pairs with a strictly lower raw score**, on a scale of 0 to 1. For example,
+a score of 0.99 means that 99% of controls scored lower and 1% scored at
+least as high. The reference stays fixed when you change the input library.
+This score does not estimate the probability of binding.
 
 Example output for the command above (CPU, rounded), ordered by decreasing score:
 
-| Pair | `raw_score` | `score` (percentile) | `reference_top_pct` |
-|---|---:|---:|---:|
-| Quinoline / indole | 0.777119 | 96.584 | 3.416 |
-| Acetanilide / indole | 0.688482 | 93.319 | 6.681 |
-| Acetanilide / quinoline | 0.675946 | 92.777 | 7.223 |
-| Phenol / quinoline | 0.521363 | 83.844 | 16.156 |
-| Phenol / indole | 0.512498 | 83.219 | 16.781 |
-| Phenol / acetanilide | 0.462274 | 79.457 | 20.543 |
+| Pair | `raw_score` | `score` (0–1) | `reference_percentile` | `reference_top_pct` |
+|---|---:|---:|---:|---:|
+| Quinoline / indole | 0.777119 | 0.96584 | 96.584 | 3.416 |
+| Acetanilide / indole | 0.688482 | 0.93319 | 93.319 | 6.681 |
+| Acetanilide / quinoline | 0.675946 | 0.92777 | 92.777 | 7.223 |
+| Phenol / quinoline | 0.521363 | 0.83844 | 83.844 | 16.156 |
+| Phenol / indole | 0.512498 | 0.83219 | 83.219 | 16.781 |
+| Phenol / acetanilide | 0.462274 | 0.79457 | 79.457 | 20.543 |
 
-In this mode, `reference_percentile` duplicates `score`, `reference_n` reports
-the number of controls, and `reference_top_pct` includes all ties. Zero in
-the last percentage means no observed control matched or exceeded the score.
+`reference_percentile` reports the same fraction as a percentage (100 × `score`).
+`reference_n` counts the controls. `reference_top_pct` is the percentage of
+controls scoring at least as high, including all ties. Zero means no observed
+control matched or exceeded the score. For older percentile exports on the
+0–100 scale, use `reference_percentile / 100` to obtain the current score.
 The transformation preserves order but can introduce ties and cannot resolve
 scores already rounded to 1. Sort by `raw_score` as a secondary key.
 Member scores, `score_std`, stored thresholds, `--threshold`, and binary

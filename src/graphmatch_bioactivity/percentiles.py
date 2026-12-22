@@ -34,7 +34,7 @@ class NegativeReference:
             raise ValueError("Invalid reference metadata")
 
     def apply(self, predictions):
-        """Count strictly lower controls. Ties remain in the upper tail."""
+        """Report the fraction of strictly lower controls. Ties remain in the upper tail."""
         raw = predictions["score"].to_numpy()
         if not np.isfinite(raw).all():
             raise ValueError("Nonfinite raw scores cannot be ranked")
@@ -44,7 +44,7 @@ class NegativeReference:
         predictions["reference_percentile"] = 100.0 * below / n
         predictions["reference_top_pct"] = 100.0 * (n - below) / n
         predictions["reference_n"] = n
-        predictions["score"] = predictions["reference_percentile"]
+        predictions["score"] = below / n
         return predictions
 
     def save(self, path):

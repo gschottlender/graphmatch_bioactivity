@@ -61,7 +61,7 @@ def _prediction_arguments(predict):
     predict.add_argument("--num-workers", type=int, default=0)
     predict.add_argument("--threshold", type=float, help="Decision threshold on the original 0–1 scale")
     predict.add_argument("--scoring", choices=["raw", "percentile"], default="raw",
-                         help="Report raw scores (default) or percentiles against negative controls (0–100)")
+                         help="Report raw scores (default) or the fraction of negative controls scoring lower (0–1)")
     predict.add_argument("--reference", type=Path, help="Override the default percentile reference (.npz)")
     predict.add_argument("--amp", action="store_true")
     predict.add_argument("--skip-invalid", action="store_true")
@@ -269,6 +269,7 @@ def _run(argv=None):
         metadata["scoring"] = args.scoring
         if reference is not None:
             metadata["reference"] = reference.metadata
+            metadata["score_scale"] = "fraction_of_negatives_below"
             metadata["threshold_scale"] = "raw"
             if args.reference:
                 metadata["reference_file"] = input_record(args.reference)

@@ -98,7 +98,8 @@ def test_percentile_ties_and_reference_validation(checkpoints):
     loaded = load_models(checkpoints / "P14416.pt", "cpu")
     ref = make_reference([1, .5, .5, .4], [loaded[0].checkpoint_sha256], "custom")
     frame = ref.apply(pd.DataFrame({"score": [0., .5, .7, 1.]}))
-    assert frame.score.tolist() == [0, 25, 75, 75]
+    assert frame.score.tolist() == [0, .25, .75, .75]
+    assert frame.reference_percentile.tolist() == [0, 25, 75, 75]
     assert frame.reference_top_pct.tolist() == [100, 75, 25, 25]
     assert frame.raw_score.tolist() == [0., .5, .7, 1.]
     other = load_models(checkpoints / "P35372.pt", "cpu")
@@ -132,7 +133,9 @@ def test_custom_percentile_both_commands(checkpoints):
         original, new = pd.read_parquet(raw), pd.read_parquet(ranked)
         assert "raw_score" not in original
         assert new.raw_score.equals(original.score)
-        assert new.score.equals(new.reference_percentile)
+        assert new.score.between(0, 1).all()
+        np.testing.assert_allclose(100 * new.score, new.reference_percentile)
+        np.testing.assert_allclose(new.reference_percentile + new.reference_top_pct, 100)
         assert new.sort_values("raw_score").score.is_monotonic_increasing
         assert new.prediction.equals(original.prediction)
         assert new.reference_n.eq(2).all()

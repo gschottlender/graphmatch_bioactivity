@@ -83,7 +83,11 @@ def verify(artifacts, output, stages):
         displayed = observed("cases", "case_top_percent")
         keys = ["target", "query_pdb", "candidate_pdb"]
         percentages = ["tanimoto_top_pct", "chemberta_top_pct", "graphmatch_top_pct"]
-        compare(displayed, cases, keys, ["n_candidates", *percentages])
+        compare(displayed, cases, keys, ["n_candidates", "graphmatch_pair_score", *percentages])
+        np.testing.assert_allclose(
+            cases.graphmatch_pair_score, [0.9927534364261169, 0.9998606271777004, 0.9593857388316152],
+            rtol=0, atol=1e-12,
+        )
         np.testing.assert_array_equal(
             cases[percentages].round(2),
             [[20.77, 71.68, 1.41], [75.87, 99.69, 0.82], [69.12, 98.56, 3.64]],

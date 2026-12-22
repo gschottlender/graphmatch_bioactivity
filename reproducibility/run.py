@@ -135,6 +135,9 @@ def main():
             for family, target in panel[["familia", "uniprot"]].itertuples(index=False, name=None):
                 for condition in performance.CONDITIONS:
                     artifacts.evaluation(family, target, condition)
+        if "cases" in paper_stages:
+            for name in analyses.CASE_TARGETS:
+                analyses.case_inputs(artifacts, name)
         inputs.add("reference")
         if manifest is not None:
             for name, entry in manifest["files"].items():

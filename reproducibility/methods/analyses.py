@@ -164,6 +164,7 @@ def fragment_mcs(pair, atom_indices):
     }
 
 
+CASE_TARGETS = {"ESR1": "ESR1", "thrombin": "Thrombin", "RORgamma": "RORγ"}
 CASE_FIGURE_METHODS = ("tanimoto", "chemberta", "graphmatch")
 
 
@@ -176,10 +177,17 @@ def retrieval_ranks(values, score):
     return best, worst, 100.0 * worst / len(values)
 
 
+def case_inputs(artifacts, name):
+    case = json.loads(artifacts.file(f"cases/{name}/example.json").read_text())
+    pair = case["pair"]
+    scores = artifacts.file(f"scores/{pair['family']}/{pair['protein']}/{GRAPH}/imbalanced.parquet")
+    return case, scores
+
+
 def cases(artifacts, output):
     rows = []
-    for name, target in (("ESR1", "ESR1"), ("thrombin", "Thrombin"), ("RORgamma", "RORγ")):
-        case = json.loads(artifacts.file(f"cases/{name}/example.json").read_text())
+    for name, target in CASE_TARGETS.items():
+        case, score_path = case_inputs(artifacts, name)
         pair, fragment = case["pair"], case["selected"]
         archive = case["reference_ranking"]
         row = {"target": target, **{key: pair[key] for key in (
@@ -207,6 +215,13 @@ def cases(artifacts, output):
                 if rank != archive[key]:
                     raise ValueError(f"Unexpected {key} in {name}")
                 row[key] = int(rank)
+        # The displayed score uses all negative pairs in the target's 1:100 test.
+        # The retrieval ranks above use the query-specific candidate library.
+        test = pd.read_parquet(score_path, columns=["label", "score"])
+        negatives = test.loc[test.label.eq(0), "score"]
+        if negatives.empty or not np.isfinite(negatives).all():
+            raise ValueError(f"Invalid negative reference for {name}")
+        row["graphmatch_pair_score"] = negatives.lt(np.float32(row["graphmatch"])).mean()
         row["rank_source"] = archive["ranking_universe"]
         contacts = pd.read_csv(artifacts.file(f"cases/{name}/verified_contacts.tsv"), sep="\t")
         keys = ["kind", "residue"]
@@ -215,6 +230,6 @@ def cases(artifacts, output):
         rows.append(row)
     metrics = pd.DataFrame(rows)
     table(output / "case_metrics.tsv", metrics)
-    shown = ["target", "query_pdb", "candidate_pdb", "n_candidates",
+    shown = ["target", "query_pdb", "candidate_pdb", "n_candidates", "graphmatch_pair_score",
              *(f"{m}_top_pct" for m in CASE_FIGURE_METHODS)]
     table(output / "case_top_percent.tsv", metrics[shown])

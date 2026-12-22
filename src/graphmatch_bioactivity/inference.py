@@ -41,7 +41,8 @@ def predict_pairs(frame: pd.DataFrame, models, *, device="auto", batch_size=128,
                   graph_store=None, scoring="raw", reference=None):
     """Return predictions, invalid rows and the effective raw decision threshold.
 
-    For percentile scoring, pass a reference path, a resolved reference, or
+    Percentile scoring reports the fraction of negative controls scoring lower (0–1).
+    Pass a reference path, a resolved reference, or
     leave it unset to use validation negatives from the local training run.
     """
     pairs = normalize_pairs(frame, labeled="label" in frame.columns)

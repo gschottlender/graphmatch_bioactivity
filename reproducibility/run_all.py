@@ -90,8 +90,10 @@ def summarize(output):
     for ranking in ("mean_rank", "attention", "occlusion"):
         show(f"Structural contacts, HRF/LRF ({ranking})",
              load(f"contacts/{ranking}/ratio_by_target.tsv"))
-    show("Double-crystal case studies, Top % (lower is better, ties use the last position)",
-         load("cases/case_top_percent.tsv").round(2))
+    cases = load("cases/case_top_percent.tsv")
+    decimals = {column: 2 for column in cases if column.endswith("_top_pct")}
+    show("Double-crystal case studies, GraphMatch-CA pair score (0–1) and Top % (lower is better)",
+         cases.round({**decimals, "graphmatch_pair_score": 4}))
 
 
 def main():
